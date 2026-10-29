@@ -164,19 +164,23 @@ export async function GET(request: NextRequest) {
       background: #000;
       cursor: pointer;
     }
-    /* Hide tiny native browser cue box because we render our own high-res custom overlay */
+    /* Native subtitle cues styling for fullscreen cinema viewing */
     video::cue {
-      opacity: 0 !important;
-      color: transparent !important;
-      background: transparent !important;
+      color: #ffffff !important;
+      background-color: transparent !important;
+      text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 3px 10px rgba(0, 0, 0, 0.98) !important;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif !important;
+      font-weight: 700 !important;
+      font-size: 26px !important;
+      line-height: 1.38 !important;
     }
     /* Custom High-Visibility Liquid Glass Subtitle Overlay */
     #custom-sub-container {
       position: absolute;
-      left: 24px;
-      right: 24px;
+      left: 20px;
+      right: 20px;
       bottom: 58px;
-      z-index: 28;
+      z-index: 50;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -316,7 +320,10 @@ export async function GET(request: NextRequest) {
 <body>
   <div id="stage">
     <div id="backdrop"></div>
-    <video id="video-player" controls playsinline preload="auto"></video>
+    <video id="video-player" controls playsinline preload="auto" crossorigin="anonymous">
+      <track label="Bahasa Indonesia" kind="subtitles" srclang="id" src="/api/sub-real?imdb=${encodeURIComponent(imdb)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&lang=id" default />
+      <track label="English" kind="subtitles" srclang="en" src="/api/sub-real?imdb=${encodeURIComponent(imdb)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&lang=en" />
+    </video>
 
     <!-- Custom Configurable Subtitle Overlay -->
     <div id="custom-sub-container">
@@ -590,19 +597,50 @@ export async function GET(request: NextRequest) {
         return out;
       }
 
+      function syncNativeTracks() {
+        try {
+          if (!video || !video.textTracks || !video.textTracks.length) return;
+          var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          for (var t = 0; t < video.textTracks.length; t++) {
+            var trk = video.textTracks[t];
+            if (subLang === 'off') {
+              trk.mode = 'disabled';
+            } else if (trk.language === subLang) {
+              trk.mode = isFs ? 'showing' : 'hidden';
+            } else {
+              trk.mode = 'disabled';
+            }
+          }
+        } catch (e) {}
+      }
+      document.addEventListener('fullscreenchange', syncNativeTracks);
+      document.addEventListener('webkitfullscreenchange', syncNativeTracks);
+
       function loadSubs() {
         cues = [];
         lastCueKey = '';
         subBox.classList.add('hidden');
-        if (subLang === 'off') return;
+        if (subLang === 'off') {
+          syncNativeTracks();
+          return;
+        }
         const tr = tracks.find(function(x) { return x.lang === subLang; });
         if (!tr) return;
         fetch(tr.src).then(function(r) { return r.ok ? r.text() : ''; }).then(function(txt) {
           cues = txt ? parseVttText(txt) : [];
           updateActiveCueText();
-          if (!cues.length) {
-            statusText.textContent = '⚠️ Subtitle ' + subLang.toUpperCase() + ' tidak tersedia untuk film ini';
+          if (cues.length > 0) {
+            var orig = statusText.textContent;
+            statusText.textContent = '✓ Subtitle ' + (subLang === 'id' ? 'Indonesia' : 'English') + ' Aktif (' + cues.length + ' dialog)';
+            setTimeout(function() {
+              if (statusText.textContent.indexOf('✓ Subtitle') !== -1) {
+                statusText.textContent = orig;
+              }
+            }, 5000);
+          } else {
+            statusText.textContent = '⚠️ Subtitle ' + subLang.toUpperCase() + ' tidak tersedia untuk judul ini';
           }
+          syncNativeTracks();
         }).catch(function() {});
       }
 

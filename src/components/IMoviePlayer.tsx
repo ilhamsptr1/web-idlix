@@ -155,8 +155,8 @@ export default function IMoviePlayer({
       },
       {
         id: 'multiembed',
-        name: 'Server 2 · MultiEmbed HD (Spesial Indo)',
-        badge: 'HD INDO',
+        name: 'Server 2 · MultiEmbed HD',
+        badge: 'SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://multiembed.mov/?video_id=${resolvedTmdbId || imdbId}&tmdb=${resolvedTmdbId ? 1 : 0}&s=${seasonNumber}&e=${episodeNumber}`
@@ -165,7 +165,7 @@ export default function IMoviePlayer({
       {
         id: '2embed',
         name: 'Server 3 · 2Embed HD',
-        badge: 'HD',
+        badge: 'SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://www.2embed.cc/embedtv/${imdbId}&s=${seasonNumber}&e=${episodeNumber}`
@@ -174,7 +174,7 @@ export default function IMoviePlayer({
       {
         id: 'vidsrc-vip',
         name: 'Server 4 · VidSrc VIP',
-        badge: 'VIP',
+        badge: 'SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://vidsrc.to/embed/tv/${imdbId || resolvedTmdbId}/${seasonNumber}/${episodeNumber}`
@@ -183,14 +183,14 @@ export default function IMoviePlayer({
       {
         id: 'nontongo-cloud',
         name: 'Server 5 · Cloud Stream',
-        badge: 'CLOUD',
+        badge: 'SUB INDO',
         kind: 'embed',
         url: `${cleanBase}&srv=1`
       },
       {
         id: 'smashystream',
         name: 'Server 6 · SmashyStream',
-        badge: 'HD',
+        badge: 'SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://smashystream.xyz/playere.php?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
@@ -199,7 +199,7 @@ export default function IMoviePlayer({
       {
         id: 'autoembed',
         name: 'Server 7 · AutoEmbed',
-        badge: 'HD',
+        badge: 'SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://player.autoembed.cc/embed/tv/${imdbId || resolvedTmdbId}/${seasonNumber}/${episodeNumber}`
@@ -208,7 +208,7 @@ export default function IMoviePlayer({
       {
         id: 'vidsrc-sh',
         name: 'Server 8 · VidSrc Backup',
-        badge: 'BACKUP',
+        badge: 'SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://vidsrc.sh/embed/tv?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
@@ -226,7 +226,8 @@ export default function IMoviePlayer({
     { lang: 'en', label: 'English (CC/SDH)', path: `/api/sub-real?imdb=${imdbId}&type=${isSeries ? 'tv' : 'movie'}&s=${seasonNumber}&e=${episodeNumber}&lang=en` }
   ]);
   const [activeSubLang, setActiveSubLang] = useState<string>('id');
-  const [subIndoHudEnabled, setSubIndoHudEnabled] = useState<boolean>(false);
+  const [subIndoHudEnabled, setSubIndoHudEnabled] = useState<boolean>(true);
+  const [introHudNotice, setIntroHudNotice] = useState<boolean>(true);
   const [realCues, setRealCues] = useState<SubCue[]>([]);
   const [subStatus, setSubStatus] = useState<'loading' | 'ready' | 'none'>('loading');
   const [hudElapsed, setHudElapsed] = useState<number>(0);
@@ -252,13 +253,28 @@ export default function IMoviePlayer({
         }
         const parsed = parseVttTextToCues(txt);
         setRealCues(parsed);
-        setSubStatus(parsed.length > 0 ? 'ready' : 'none');
+        if (parsed.length > 0) {
+          setSubStatus('ready');
+          setSubIndoHudEnabled(true);
+          setIntroHudNotice(true);
+        } else {
+          setSubStatus('none');
+        }
       })
       .catch(() => {
         setRealCues([]);
         setSubStatus('none');
       });
   }, [imdbId, isSeries, seasonNumber, episodeNumber, activeSubLang]);
+
+  // Auto-hide intro HUD notification after 7 seconds
+  useEffect(() => {
+    if (isPlaying && subStatus === 'ready') {
+      setIntroHudNotice(true);
+      const timer = setTimeout(() => setIntroHudNotice(false), 7000);
+      return () => clearTimeout(timer);
+    }
+  }, [isPlaying, subStatus, activeServerId]);
 
   // HUD timer for synchronized subtitle display over embed video frames
   useEffect(() => {
@@ -273,9 +289,9 @@ export default function IMoviePlayer({
   useEffect(() => {
     setHudElapsed(0);
     setHudPlaying(true);
+    setIntroHudNotice(true);
   }, [imdbId, seasonNumber, episodeNumber, activeServerId]);
 
-  const [liveCueIndex, setLiveCueIndex] = useState<number>(0);
   const [activeChapter, setActiveChapter] = useState<number>(1);
   const [smartCcNotice, setSmartCcNotice] = useState<string | null>(null);
   const [quality, setQuality] = useState<number>(1080);
@@ -531,29 +547,6 @@ export default function IMoviePlayer({
     return () => window.removeEventListener('beforeunload', guard);
   }, [isPlaying]);
 
-  const liveIndonesianCues = useMemo(
-    () => [
-      `[Sub Indo Resmi · Full Movie] ${item.title} (${item.year}): ${item.country === 'Indonesia' ? 'Sinema Indonesia Pilihan' : '4K HDR Dolby Vision'}`,
-      `Sutradara: ${item.director || 'IMovie Studios'} · Audio & Subtitle Bahasa Indonesia Aktif`,
-      'Tetap tenang, kita harus memeriksa seluruh tempat ini sebelum semuanya terlambat.',
-      'Apakah kau yakin keputusan ini tidak akan membahayakan keluarga kita?',
-      'Jangan gegabah! Mereka sudah mengawasi setiap langkah kita sejak tadi malam.',
-      'Semua bukti rahasia sudah berhasil diamankan, sekarang saatnya kita bergerak.',
-      'Kita hanya punya waktu kurang dari lima menit sebelum pintu utama terkunci.',
-      'Dengarkan aku baik-baik, jangan pernah menyerah apa pun yang terjadi nanti.',
-      'Jika rencana ini berhasil, semua orang akhirnya akan mengetahui kebenarannya.',
-      'Tidak ada jalan mundur lagi. Mari kita selesaikan semuanya malam ini!'
-    ],
-    [item.title, item.year, item.director, item.country]
-  );
-
-  useEffect(() => {
-    if (!isPlaying || !subIndoHudEnabled) return;
-    const timer = setInterval(() => {
-      setLiveCueIndex((prev) => (prev + 1) % liveIndonesianCues.length);
-    }, 4500);
-    return () => clearInterval(timer);
-  }, [isPlaying, subIndoHudEnabled, liveIndonesianCues.length]);
 
   // Apply FCC Subtitle Style Profile from appSettings.subtitleStyleProfile
   useEffect(() => {
@@ -1095,7 +1088,10 @@ export default function IMoviePlayer({
                     userPickedServer.current = true;
                     setActiveServerId(srv.id);
                     markPlayerLoading();
-                    showToast(`Server ${i + 1}`);
+                    const toastText = srv.id === 'nontongo-indo'
+                      ? 'Server 1 · Cinema HD (Sub Indo Bawaan)'
+                      : `Server ${i + 1} · Sub Indo HUD Aktif`;
+                    showToast(toastText);
                   }}
                   className={`px-3 h-8 rounded-full text-xs font-semibold transition-colors ${
                     active ? 'bg-[#0a84ff] text-white' : 'bg-white/10 text-white/75 hover:bg-white/20'
@@ -1588,8 +1584,8 @@ export default function IMoviePlayer({
                     position: 'absolute',
                     left: 0,
                     right: 0,
-                    bottom: '36px',
-                    zIndex: 35,
+                    bottom: '50px',
+                    zIndex: 40,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -1599,10 +1595,13 @@ export default function IMoviePlayer({
                 >
                   {/* Floating mini HUD timer bar */}
                   <div
-                    className="mb-2 px-3 py-1 rounded-full flex items-center gap-2 pointer-events-auto border border-white/20 shadow-xl"
-                    style={{ background: 'rgba(15, 15, 20, 0.88)', backdropFilter: 'blur(12px)' }}
+                    className="mb-2 px-3 py-1 rounded-full flex items-center gap-1.5 pointer-events-auto border border-white/20 shadow-2xl backdrop-blur-xl"
+                    style={{ background: 'rgba(12, 14, 20, 0.92)' }}
                   >
-                    <span className="text-[10px] font-bold text-white/70">💬 Sub Indo HUD:</span>
+                    <span className="text-[10px] font-bold text-white/90 flex items-center gap-1">
+                      <span>🇮🇩</span>
+                      <span>Sub Indo:</span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => setHudElapsed((t) => Math.max(0, t - 10))}
@@ -1615,13 +1614,13 @@ export default function IMoviePlayer({
                       type="button"
                       onClick={() => setHudPlaying((p) => !p)}
                       title={hudPlaying ? 'Jeda Timer Subtitle' : 'Lanjutkan Timer Subtitle'}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
                         hudPlaying ? 'bg-emerald-500/30 text-emerald-300' : 'bg-amber-500/30 text-amber-300'
                       }`}
                     >
-                      {hudPlaying ? '⏸ Jeda' : '▶ Lanjut'}
+                      {hudPlaying ? '⏸ Jeda' : '▶ Putar'}
                     </button>
-                    <span className="text-[11px] font-mono font-bold text-[#38bdf8]">
+                    <span className="text-[11px] font-mono font-bold text-[#38bdf8] px-1">
                       {Math.floor(hudElapsed / 60).toString().padStart(2, '0')}:{(Math.floor(hudElapsed) % 60).toString().padStart(2, '0')}
                     </span>
                     <button
@@ -1631,6 +1630,40 @@ export default function IMoviePlayer({
                       className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white/80 hover:bg-white/20 cursor-pointer"
                     >
                       10s ↻
+                    </button>
+                    <div className="h-3 w-[1px] bg-white/20 mx-0.5" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = Math.max(-30, ccDelay - 1);
+                        setCcDelay(next);
+                        showToast(`Delay: ${next}s`);
+                      }}
+                      title="Mundurkan Subtitle 1 Detik"
+                      className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white/80 hover:bg-white/20 cursor-pointer"
+                    >
+                      -1s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = Math.min(30, ccDelay + 1);
+                        setCcDelay(next);
+                        showToast(`Delay: +${next}s`);
+                      }}
+                      title="Majukan Subtitle 1 Detik"
+                      className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white/80 hover:bg-white/20 cursor-pointer"
+                    >
+                      +1s
+                    </button>
+                    <div className="h-3 w-[1px] bg-white/20 mx-0.5" />
+                    <button
+                      type="button"
+                      onClick={() => setShowCcPanel((v) => !v)}
+                      title="Buka Pengaturan Lengkap Subtitle"
+                      className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white/80 hover:bg-white/20 cursor-pointer"
+                    >
+                      ⚙
                     </button>
                     <button
                       type="button"
@@ -1642,19 +1675,30 @@ export default function IMoviePlayer({
                     </button>
                   </div>
 
-                  {activeCue && (
+                  {/* Active Cue Display or Reassuring Feedback */}
+                  {activeCue ? (
                     <div
-                      className="px-4 py-1.5 text-center font-bold max-w-4xl"
+                      className="px-4 py-1.5 text-center font-bold max-w-4xl transition-all"
                       style={{
                         color: ccColor,
                         fontSize: ccSize,
                         backgroundColor: 'transparent',
                         textShadow:
-                          '-1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 8px rgba(0,0,0,0.95), 0 0 16px rgba(0,0,0,0.85)'
+                          '-2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 3px 10px rgba(0,0,0,0.98), 0 0 16px rgba(0,0,0,0.85)'
                       }}
                       dangerouslySetInnerHTML={{ __html: activeCue.text.replace(/\n/g, '<br/>') }}
                     />
-                  )}
+                  ) : subStatus === 'ready' && introHudNotice ? (
+                    <div className="px-3.5 py-1.5 rounded-full bg-black/85 border border-emerald-500/40 text-emerald-300 text-xs font-semibold shadow-lg backdrop-blur-md flex items-center gap-2 pointer-events-auto animate-pulse">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                      <span>Subtitle Indonesia Aktif ({realCues.length} dialog) · Muncul otomatis saat ada percakapan</span>
+                    </div>
+                  ) : (item.country === 'Indonesia' || item.originalLanguage === 'id') ? (
+                    <div className="px-3.5 py-1.5 rounded-full bg-black/85 border border-amber-500/40 text-amber-300 text-xs font-semibold shadow-lg backdrop-blur-md flex items-center gap-2 pointer-events-auto">
+                      <span>🇮🇩</span>
+                      <span>Film Produksi Indonesia · Audio Asli Bahasa Indonesia</span>
+                    </div>
+                  ) : null}
                 </div>
               )}
             </div>
@@ -1751,7 +1795,7 @@ export default function IMoviePlayer({
               )}
 
               {/* Live Sub Indo Cinema HUD Overlay for Native Direct Streams */}
-              {subIndoHudEnabled && activeSubLang !== 'off' && (
+              {subIndoHudEnabled && activeSubLang !== 'off' && activeCue && (
                 <div
                   style={{
                     position: 'absolute',
@@ -1772,11 +1816,10 @@ export default function IMoviePlayer({
                       fontSize: ccSize,
                       backgroundColor: 'transparent',
                       textShadow:
-                        '-1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 8px rgba(0,0,0,0.95)'
+                        '-2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 3px 10px rgba(0,0,0,0.98)'
                     }}
-                  >
-                    {liveIndonesianCues[liveCueIndex]}
-                  </div>
+                    dangerouslySetInnerHTML={{ __html: activeCue.text.replace(/\n/g, '<br/>') }}
+                  />
                 </div>
               )}
 
