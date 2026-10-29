@@ -1,0 +1,15 @@
+.next
+node_modules
+*.msixbundle
+*.msix
+*.appx
+*.exe
+*.zip
+dev.log
+dev-error.log
+response.html
+scratch
+scratch-screenshots.js
+.git
+.opencode
+
