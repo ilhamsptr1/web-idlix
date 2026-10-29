@@ -414,11 +414,11 @@ export default function MediaDetailView({
                 <span>⚡</span>
                 <span>Pilih Episode (S{selectedSeason}):</span>
               </span>
-              {(currentSeasonObj?.episodes || []).map((ep) => {
+              {(currentSeasonObj?.episodes || []).map((ep, epIdx) => {
                 const isActive = selectedEpisode === ep.episodeNumber;
                 return (
                   <button
-                    key={ep.episodeNumber}
+                    key={`ep-jump-${ep.seasonNumber || selectedSeason}-${ep.episodeNumber}-${epIdx}`}
                     type="button"
                     onClick={() => handleSelectEpisode(selectedSeason, ep.episodeNumber)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
@@ -434,14 +434,14 @@ export default function MediaDetailView({
             </div>
 
             <div className="atv-grid-4">
-              {(currentSeasonObj?.episodes || []).map((ep) => {
+              {(currentSeasonObj?.episodes || []).map((ep, epIdx) => {
                 const isCurrent =
                   isPlaying &&
                   selectedSeason === ep.seasonNumber &&
                   selectedEpisode === ep.episodeNumber;
                 return (
                   <div
-                    key={ep.id}
+                    key={ep.id ? `${ep.id}-${epIdx}` : `ep-grid-${ep.seasonNumber || selectedSeason}-${ep.episodeNumber}-${epIdx}`}
                     onClick={() => {
                       handleSelectEpisode(ep.seasonNumber, ep.episodeNumber);
                     }}

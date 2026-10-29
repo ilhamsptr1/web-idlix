@@ -1248,11 +1248,11 @@ export default function IMoviePlayer({
                 Daftar Episode Season {modalSeason} (Klik episode untuk langsung memutar):
               </p>
               <div className="flex flex-wrap gap-2 max-h-60 overflow-y-auto pr-1">
-                {(modalSeasonData?.episodes || []).map((ep) => {
+                {(modalSeasonData?.episodes || []).map((ep, idx) => {
                   const isActive = seasonNumber === modalSeason && episodeNumber === ep.episodeNumber;
                   return (
                     <button
-                      key={ep.episodeNumber}
+                      key={`modal-ep-${modalSeason}-${ep.episodeNumber}-${idx}`}
                       type="button"
                       onClick={() => {
                         onSelectEpisode?.(modalSeason, ep.episodeNumber);
@@ -2019,11 +2019,11 @@ export default function IMoviePlayer({
               <span className="text-[11px] font-bold text-white/60">
                 Pilih Episode (S{seasonNumber}):
               </span>
-              {(activeSeasonData?.episodes || []).slice(0, 24).map((ep) => {
+              {(activeSeasonData?.episodes || []).slice(0, 24).map((ep, idx) => {
                 const isActive = episodeNumber === ep.episodeNumber;
                 return (
                   <button
-                    key={ep.episodeNumber}
+                    key={`strip-ep-${seasonNumber}-${ep.episodeNumber}-${idx}`}
                     type="button"
                     onClick={() => {
                       onSelectEpisode?.(seasonNumber, ep.episodeNumber);

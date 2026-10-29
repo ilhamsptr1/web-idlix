@@ -609,15 +609,21 @@ export async function resolveSeriesSeasons(
         if (meta && Array.isArray(meta.videos) && meta.videos.length > 0) {
           const bySeason = new Map<number, EpisodeItem[]>();
           for (const v of meta.videos) {
-            const sNum = Number(v.season || 1);
+            const sNum = v.season !== undefined && v.season !== null ? Number(v.season) : 1;
             if (sNum <= 0) continue;
+            const epNum = v.episode !== undefined && v.episode !== null ? Number(v.episode) : Number(v.number || 1);
+            if (epNum <= 0) continue;
             if (!bySeason.has(sNum)) bySeason.set(sNum, []);
-            bySeason.get(sNum)!.push({
-              id: v.id || `${slug}-s${sNum}e${v.episode || v.number || 1}`,
+            const existingEpisodes = bySeason.get(sNum)!;
+            // Prevent duplicate episode entries if upstream provider lists multiple video streams
+            if (existingEpisodes.some((e) => e.episodeNumber === epNum)) continue;
+
+            existingEpisodes.push({
+              id: v.id || `${slug}-s${sNum}e${epNum}`,
               seasonNumber: sNum,
-              episodeNumber: Number(v.episode || v.number || 1),
-              title: v.name || v.title || `Episode ${v.episode || v.number || 1}`,
-              overview: v.overview || v.description || meta.description || `Episode ${v.episode || v.number || 1} serial ${title}.`,
+              episodeNumber: epNum,
+              title: v.name || v.title || `Episode ${epNum}`,
+              overview: v.overview || v.description || meta.description || `Episode ${epNum} serial ${title}.`,
               stillPath: v.thumbnail || fallbackImage,
               runtime: 45,
               airDate: v.released ? String(v.released).slice(0, 10) : `${year || 2024}-01-01`
