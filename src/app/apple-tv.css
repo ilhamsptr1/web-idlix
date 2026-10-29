@@ -1,0 +1,1956 @@
+/* ==========================================================================
+   Windows Apple TV App (AppleInc.AppleTVWin v1.1540.23558.0) + Apple TV+
+   Exact XAML / WinUI 3 Design System for IMovie
+   ========================================================================== */
+
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "SF Pro Display", "SF Pro Text", "Segoe UI", Helvetica, Arial, sans-serif;
+  --atv-bg: #000000;
+  --atv-surface: #141416;
+  --atv-sidebar-bg: #161618;
+  --atv-card: #1c1c1e;
+  --atv-card-hover: #2c2c2e;
+  --atv-canonical-footer: #1d1d1d;
+  --atv-border: rgba(255, 255, 255, 0.11);
+  --atv-text: #f5f5f7;
+  --atv-text-secondary: rgba(255, 255, 255, 0.64);
+  --atv-text-muted: rgba(255, 255, 255, 0.44);
+  --atv-blue: #0a84ff;
+  --atv-blue-hover: #0071e3;
+  --atv-sidebar-width: 260px;
+}
+
+html {
+  background-color: #000000 !important;
+  color: #f5f5f7 !important;
+  font-family: var(--font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  overflow-y: auto !important;
+  height: auto !important;
+  scroll-behavior: auto;
+}
+
+body {
+  background-color: #000000 !important;
+  color: #f5f5f7 !important;
+  font-family: var(--font-sans) !important;
+  overflow-x: clip;
+  overflow-y: visible !important;
+  min-height: 100vh;
+  height: auto !important;
+}
+
+/* Hide Next.js DevTools Floating Badge so it never overlaps the Sidebar Footer */
+nextjs-portal,
+[data-nextjs-toast],
+[data-nextjs-dialog-overlay],
+#__next-build-watcher {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.inset-0 {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+}
+
+.inset-x-0 {
+  left: 0 !important;
+  right: 0 !important;
+}
+
+.inset-y-0 {
+  top: 0 !important;
+  bottom: 0 !important;
+}
+
+.top-2\.5 {
+  top: 10px !important;
+}
+
+.right-2\.5 {
+  right: 10px !important;
+}
+
+.bottom-2\.5 {
+  bottom: 10px !important;
+}
+
+.left-2\.5 {
+  left: 10px !important;
+}
+
+/* ==========================================================================
+   Windows App Shell Layout (WinUI 3 NavigationView Left Sidebar + Content)
+   ========================================================================== */
+
+.app-main,
+.atv-footer-shell {
+  margin-left: 0;
+  transition: margin-left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (max-width: 767px) {
+  .app-main {
+    padding-top: 52px;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-main,
+  .atv-footer-shell {
+    margin-left: var(--atv-sidebar-width, 260px);
+  }
+}
+
+/* WinUI 3 Left Navigation Sidebar */
+.atv-win-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: var(--atv-sidebar-width, 260px);
+  background: linear-gradient(180deg, #18181b 0%, #121214 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  display: none;
+  flex-direction: column;
+  z-index: 120;
+  user-select: none;
+  transition: width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .atv-win-sidebar {
+    display: flex;
+  }
+}
+
+/* Mobile Top Bar (< 768px) */
+.atv-mobile-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 52px;
+  background: rgba(18, 18, 20, 0.92);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  z-index: 115;
+}
+
+@media (min-width: 768px) {
+  .atv-mobile-topbar {
+    display: none;
+  }
+}
+
+/* WinUI 3 Titlebar & Back/Pane Controls */
+.atv-win-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.atv-win-sidebar--collapsed .atv-win-titlebar {
+  justify-content: center;
+  padding: 0 6px;
+}
+
+.atv-win-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.atv-win-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.atv-win-icon-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+/* Sidebar SearchAutoSuggestBox */
+.atv-win-search-wrap {
+  padding: 8px 12px 4px;
+  flex-shrink: 0;
+}
+
+.atv-win-sidebar--collapsed .atv-win-search-wrap {
+  padding: 8px 0 4px;
+  display: flex;
+  justify-content: center;
+}
+
+.atv-win-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 34px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.28);
+  padding: 0 10px;
+  gap: 8px;
+  transition: all 0.18s ease;
+}
+
+.atv-win-search-box:focus-within {
+  background: #1f1f23;
+  border-color: rgba(255, 255, 255, 0.18);
+  border-bottom: 2px solid #0a84ff;
+}
+
+.atv-win-search-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 13px;
+  width: 100%;
+}
+
+.atv-win-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+/* Sidebar Navigation Scroll Area — Clean Hidden Scrollbar */
+.atv-win-nav-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 10px 12px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.atv-win-sidebar--collapsed .atv-win-nav-scroll {
+  padding: 6px 6px 12px;
+}
+
+.atv-win-nav-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.atv-win-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.44);
+  cursor: pointer;
+}
+
+.atv-win-section-header:hover {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.atv-win-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 8px 10px;
+}
+
+/* WinUI 3 NavigationViewItem */
+.atv-win-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  margin-bottom: 2px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.atv-win-nav-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.atv-win-nav-item--active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.atv-win-nav-item--active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 9999px;
+  background: #0a84ff;
+}
+
+/* Collapsed Mode Uniform Icon Rail Items (72px Rail) */
+.atv-win-sidebar--collapsed .atv-win-nav-item {
+  width: 48px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  margin: 0 auto 4px;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+.atv-win-sidebar--collapsed .atv-win-nav-item--active::before {
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+}
+
+.atv-win-mini-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 9999px;
+  background: #0a84ff;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.atv-win-nav-subitem {
+  padding-left: 34px;
+  font-size: 13px;
+  min-height: 32px;
+}
+
+.atv-win-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Sidebar Footer */
+.atv-win-sidebar-footer {
+  padding: 6px 8px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141416;
+  flex-shrink: 0;
+}
+
+.atv-win-sidebar--collapsed .atv-win-sidebar-footer {
+  padding: 6px 6px 10px;
+}
+
+/* ==========================================================================
+   MediaShowcaseCollectionView.xaml & CanonicalBannerView.xaml (16:9 Stage)
+   ========================================================================== */
+
+.atv-hero-stage {
+  position: relative;
+  width: 100%;
+  height: 80vh;
+  min-height: 560px;
+  max-height: 800px;
+  background-color: #000000;
+  overflow: hidden;
+  user-select: none;
+}
+
+.atv-hero-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 16%;
+  transition: opacity 0.6s ease, transform 8s ease-out;
+}
+
+.atv-hero-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0.22) 55%, rgba(0, 0, 0, 0.92) 88%, #000000 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.4) 44%, rgba(0, 0, 0, 0) 76%);
+}
+
+/* MediaShowcaseCollectionView.xaml Paddle Buttons (MinHeight=62, MinWidth=30, CornerRadius=14) */
+.atv-paddle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 62px;
+  border-radius: 14px;
+  background: rgba(28, 28, 30, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 25;
+}
+
+.atv-paddle-btn:hover {
+  background: rgba(48, 48, 52, 0.9);
+  transform: scale(1.05);
+}
+
+/* ==========================================================================
+   Tech Badges & Official SVG Metadata Badges
+   ========================================================================== */
+
+.atv-tech-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.atv-tech-badge--solid {
+  background: rgba(255, 255, 255, 0.88);
+  color: #000000;
+  border-color: transparent;
+}
+
+.atv-svg-badge {
+  height: 15px;
+  width: auto;
+  display: inline-block;
+  vertical-align: middle;
+  opacity: 0.9;
+}
+
+.atv-svg-badge--lg {
+  height: 18px;
+  width: auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* ==========================================================================
+   Apple TV Action Pill Buttons (CanonicalButtonView.xaml)
+   ========================================================================== */
+
+.atv-btn-white {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 24px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #000000;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.atv-btn-white:hover {
+  background: rgba(255, 255, 255, 0.9);
+  transform: scale(1.02);
+}
+
+.atv-btn-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.atv-btn-glass:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.02);
+}
+
+.atv-btn-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.atv-btn-circle:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: scale(1.05);
+}
+
+/* PipsPager Platter (MaxVisiblePips=9) */
+.atv-hero-dots-wrap {
+  position: absolute;
+  bottom: 16px;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.atv-dots-platter {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: rgba(28, 28, 30, 0.65);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.atv-modal-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 250;
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.atv-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.35);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.atv-dot--active {
+  background: #ffffff;
+  width: 20px;
+}
+
+/* ==========================================================================
+   Shelf & Collection Views (ShelfView.xaml)
+   ========================================================================== */
+
+.atv-shelf {
+  position: relative;
+  padding: 20px 0 14px;
+  scroll-margin-top: 80px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 350px;
+}
+
+.atv-shelf-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 24px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 1024px) {
+  .atv-shelf-header {
+    padding: 0 36px;
+  }
+}
+
+.atv-shelf-title-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.atv-shelf-title-link:hover .atv-shelf-chevron {
+  transform: translateX(3px);
+  color: #ffffff;
+}
+
+.atv-shelf-chevron {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 20px;
+  line-height: 1;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.atv-shelf-scroll {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 24px 18px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.atv-shelf-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Utility: hide scrollbar on any scrollable container */
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .atv-shelf-scroll {
+    padding: 6px 36px 18px;
+  }
+}
+
+.atv-shelf-arrow {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .atv-shelf-arrow {
+    display: flex !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .atv-starring-desktop {
+    display: block !important;
+  }
+}
+
+/* ==========================================================================
+   LockupView.xaml, OrdinalLockupView.xaml & UpNextLockupView.xaml
+   ========================================================================== */
+
+.atv-card-landscape {
+  width: 265px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .atv-card-landscape {
+    width: 300px;
+  }
+}
+
+.atv-card-poster {
+  width: 158px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .atv-card-poster {
+    width: 184px;
+  }
+}
+
+.atv-card-ordinal {
+  width: 176px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .atv-card-ordinal {
+    width: 204px;
+  }
+}
+
+.atv-card-full {
+  width: 100%;
+}
+
+.atv-lockup {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #1c1c1e;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+  transition: transform 0.26s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.26s ease;
+  text-decoration: none;
+}
+
+.atv-lockup:hover {
+  transform: scale(1.03);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.8);
+  z-index: 15;
+}
+
+.atv-lockup::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+/* OrdinalLockupView.xaml (Top 10 Ranked Cards — CornerRadius=19, Top-Left 40px Gradient Number) */
+.atv-ordinal-lockup {
+  border-radius: 19px;
+}
+
+.atv-ordinal-number {
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
+  background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.22) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.75));
+}
+
+/* LockupViewTemplate_chin (16:9 Chin with Flip + Blur & Ellipsis Menu) */
+.atv-chin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(28, 28, 30, 0.92) 0%, #161618 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Context Menu Flyout (EllipsisContextMenuButton •••) */
+.atv-context-menu {
+  position: absolute;
+  right: 8px;
+  bottom: 42px;
+  width: 215px;
+  background: rgba(34, 34, 38, 0.96);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
+  z-index: 80;
+}
+
+.atv-context-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  color: #f5f5f7;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.atv-context-item:hover {
+  background: #0a84ff;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Responsive Grids for Detail & Catalog Pages
+   ========================================================================== */
+
+.atv-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (min-width: 768px) {
+  .atv-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.atv-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 20px;
+}
+
+@media (min-width: 640px) {
+  .atv-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .atv-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.atv-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (min-width: 640px) {
+  .atv-catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .atv-catalog-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .atv-catalog-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .atv-catalog-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* CanonicalInfoCardView.xaml & CanonicalFooterView.xaml */
+.atv-about-card {
+  background: #1c1c1e;
+  border-radius: 12px;
+  padding: 20px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.atv-canonical-footer {
+  background: #1d1d1d;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.atv-faq-item {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* ==========================================================================
+   Windows Apple TV Settings Dialog (SettingsPage from resources.pri)
+   ========================================================================== */
+
+.atv-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 42px;
+  height: 22px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 2px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+  flex-shrink: 0;
+}
+
+.atv-toggle--on {
+  background: #0a84ff;
+  border-color: #0a84ff;
+}
+
+.atv-toggle-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  transition: transform 0.18s ease;
+}
+
+.atv-toggle--on .atv-toggle-thumb {
+  transform: translateX(20px);
+}
+
+.atv-win-account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, #47a8ff 0%, #0a84ff 55%, #0055d4 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.25),
+    0 4px 12px rgba(10, 132, 255, 0.45);
+}
+
+/* ==========================================================================
+   iOS 26 / tvOS 26 / visionOS "LIQUID GLASS" (Solarium) Optical Accents
+   Multi-layer fresnel specular rims, refraction blur, & dynamic cursor glare
+   ========================================================================== */
+
+:root {
+  --lg-x: 50vw;
+  --lg-y: 35vh;
+  --lg-specular-top: rgba(255, 255, 255, 0.58);
+  --lg-specular-bottom: rgba(255, 255, 255, 0.18);
+  --lg-specular-side: rgba(255, 255, 255, 0.26);
+  --lg-tint-surface: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.07) 48%,
+    rgba(255, 255, 255, 0.03) 72%,
+    rgba(255, 255, 255, 0.15) 100%
+  );
+}
+
+/* 1. Cinema Sidebar (Obsidian Liquid Glass) */
+.atv-win-sidebar {
+  background: rgba(14, 15, 20, 0.82) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 4px 0 28px rgba(0, 0, 0, 0.35) !important;
+  contain: layout style paint;
+}
+
+.atv-win-sidebar::after {
+  display: none !important;
+}
+
+.atv-win-titlebar,
+.atv-win-search-wrap,
+.atv-win-nav-scroll,
+.atv-win-sidebar-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.atv-win-titlebar {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  background: transparent !important;
+}
+
+.atv-win-sidebar-footer {
+  background: rgba(10, 11, 15, 0.75) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+/* 2. Liquid Glass Search Capsule */
+.atv-win-search-box {
+  height: 38px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.16), 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.atv-win-search-box:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.25), 0 3px 10px rgba(0, 0, 0, 0.3) !important;
+}
+
+.atv-win-search-box:focus-within {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.35), 0 0 0 2px rgba(255, 255, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* 3. Liquid Glass Navigation Pills */
+.atv-win-nav-item {
+  border-radius: 12px !important;
+  border: 1px solid transparent !important;
+  padding: 8px 12px !important;
+  color: rgba(255, 255, 255, 0.7) !important;
+  font-weight: 500 !important;
+  font-size: 13.5px !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.atv-win-nav-item:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.atv-win-nav-item--active {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.35), inset 0 -1px 0.5px rgba(0, 0, 0, 0.2), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.atv-win-nav-item--active::before {
+  display: none !important;
+}
+
+.atv-win-sidebar--collapsed .atv-win-nav-item--active::before {
+  display: none !important;
+}
+
+.atv-win-icon-btn {
+  border-radius: 10px !important;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.atv-win-icon-btn:hover:not(:disabled) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  ) !important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.12),
+    0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* Jewel Glass Badge (Watchlist Counter) */
+.atv-win-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 20px !important;
+  height: 20px !important;
+  padding: 0 6px !important;
+  margin-left: auto !important;
+  border-radius: 9999px !important;
+  background: linear-gradient(135deg, rgba(10, 132, 255, 0.35) 0%, rgba(10, 132, 255, 0.12) 100%) !important;
+  border: 1px solid rgba(10, 132, 255, 0.45) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.4), 0 2px 8px rgba(10, 132, 255, 0.3) !important;
+  color: #ffffff !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+}
+
+/* Frosted Glass Genre Tiles & Buttons */
+.atv-glass-genre-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+
+.atv-glass-genre-tile:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 100%);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.3);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.atv-glass-genre-tile--active {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.07) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.atv-glass-all-genres {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 36px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.atv-glass-all-genres:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.3), 0 4px 12px rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+}
+
+/* 4. iOS 26 Liquid Glass Hero Capsules & Action Buttons */
+.atv-btn-white {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px !important;
+  padding: 0 26px !important;
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    rgba(245, 247, 252, 0.94) 65%,
+    rgba(230, 236, 248, 0.9) 100%
+  ) !important;
+  color: #000000 !important;
+  box-shadow:
+    inset 0 1.5px 1px #ffffff,
+    inset 0 -1.5px 1px rgba(0, 0, 0, 0.16),
+    0 10px 28px -4px rgba(255, 255, 255, 0.34),
+    0 2px 8px rgba(0, 0, 0, 0.45) !important;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s ease !important;
+}
+
+.atv-btn-white:hover {
+  transform: translateY(-1.5px) scale(1.03) !important;
+  box-shadow:
+    inset 0 2px 1.5px #ffffff,
+    inset 0 -1px 1px rgba(0, 0, 0, 0.12),
+    0 14px 34px -4px rgba(255, 255, 255, 0.48),
+    0 4px 12px rgba(0, 0, 0, 0.5) !important;
+}
+
+.atv-btn-glass {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px !important;
+  padding: 0 22px !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.1) 48%,
+    rgba(255, 255, 255, 0.05) 72%,
+    rgba(255, 255, 255, 0.2) 100%
+  ) !important;
+  backdrop-filter: blur(28px) saturate(210%) brightness(1.1) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(210%) brightness(1.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.64),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.18),
+    inset 1px 0 1px rgba(255, 255, 255, 0.28),
+    0 10px 28px -4px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.35) !important;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.22s ease !important;
+}
+
+.atv-btn-glass:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(100, 210, 255, 0.22) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.42) !important;
+  transform: translateY(-1.5px) scale(1.035) !important;
+  box-shadow:
+    inset 0 1.8px 1.2px rgba(255, 255, 255, 0.8),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.25),
+    0 14px 34px -4px rgba(0, 0, 0, 0.65),
+    0 0 20px rgba(255, 255, 255, 0.16) !important;
+}
+
+.atv-btn-circle {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.09) 52%,
+    rgba(255, 255, 255, 0.2) 100%
+  ) !important;
+  backdrop-filter: blur(28px) saturate(210%) brightness(1.1) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(210%) brightness(1.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.64),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.18),
+    inset 1px 0 1px rgba(255, 255, 255, 0.28),
+    0 10px 26px -4px rgba(0, 0, 0, 0.55) !important;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.22s ease !important;
+}
+
+.atv-btn-circle:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(100, 210, 255, 0.24) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  transform: translateY(-1.5px) scale(1.06) !important;
+  box-shadow:
+    inset 0 1.8px 1.2px rgba(255, 255, 255, 0.82),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.25),
+    0 14px 32px -4px rgba(0, 0, 0, 0.65),
+    0 0 18px rgba(255, 255, 255, 0.18) !important;
+}
+
+/* 5. iOS Liquid Glass Paddle Arrows & Hero PipsPager Dock (GPU-Optimized) */
+.atv-paddle-btn {
+  border-radius: 18px !important;
+  background: rgba(28, 30, 38, 0.92) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55) !important;
+}
+
+.atv-paddle-btn:hover {
+  background: rgba(46, 50, 62, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  transform: scale(1.06) !important;
+}
+
+.atv-dots-platter {
+  padding: 7px 14px !important;
+  border-radius: 9999px !important;
+  background: rgba(24, 25, 32, 0.88) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5) !important;
+}
+
+.atv-dot--active {
+  background: linear-gradient(90deg, #ffffff 0%, #d6eeff 100%) !important;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.75);
+}
+
+/* 6. iOS Liquid Glass Floating Filter Pill Bar & Showcase Badge */
+.atv-liquid-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.08) 55%,
+    rgba(10, 132, 255, 0.18) 100%
+  );
+  backdrop-filter: blur(24px) saturate(200%) brightness(1.1);
+  -webkit-backdrop-filter: blur(24px) saturate(200%) brightness(1.1);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1.2px 0.8px rgba(255, 255, 255, 0.6),
+    inset 0 -1px 0.8px rgba(255, 255, 255, 0.15),
+    0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.atv-liquid-bar-wrap {
+  position: sticky;
+  top: 12px;
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  padding: 12px 20px 4px;
+  pointer-events: none;
+}
+
+.atv-liquid-pill-bar {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 8px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    135deg,
+    rgba(42, 43, 52, 0.62) 0%,
+    rgba(22, 22, 28, 0.56) 50%,
+    rgba(38, 40, 50, 0.64) 100%
+  );
+  backdrop-filter: blur(32px) saturate(210%) brightness(1.1);
+  -webkit-backdrop-filter: blur(32px) saturate(210%) brightness(1.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0.8px rgba(255, 255, 255, 0.14),
+    0 14px 36px -4px rgba(0, 0, 0, 0.65),
+    0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+.atv-liquid-pill-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.atv-liquid-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atv-liquid-pill:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.3);
+}
+
+.atv-liquid-pill--active {
+  color: #ffffff;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(10, 132, 255, 0.32) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1.4px 0.8px rgba(255, 255, 255, 0.68),
+    inset 0 -1px 0.6px rgba(255, 255, 255, 0.18),
+    0 4px 14px rgba(0, 0, 0, 0.38),
+    0 0 14px rgba(10, 132, 255, 0.24);
+}
+
+/* 7. Card Lockups (GPU-Optimized Specular Rim & Chin Bar — Zero Blur Overhead) */
+.atv-lockup {
+  border-radius: 16px !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55) !important;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.atv-lockup::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15) !important;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.atv-lockup:hover {
+  transform: translateY(-3px) scale(1.025) !important;
+}
+
+.atv-lockup:hover::after {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.38) !important;
+}
+
+.atv-lockup::before {
+  display: none !important;
+}
+
+/* Solid Crisp Chin Bar on 16:9 Landscape Cards */
+.atv-chin-bar {
+  background: linear-gradient(
+    180deg,
+    #252630 0%,
+    #17181f 100%
+  ) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Play Orb & Mini Card Action Buttons (No Per-Card Backdrop Blur) */
+.atv-liquid-play-orb {
+  width: 46px;
+  height: 46px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.94);
+  color: #000000;
+  border: 1px solid #ffffff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+
+.atv-liquid-mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(22, 23, 30, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.atv-liquid-mini-btn:hover {
+  background: #0a84ff;
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: scale(1.08);
+}
+
+/* 8. Popovers, Context Menus, & Info Cards */
+.atv-context-menu {
+  background: #22232c !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 14px !important;
+  padding: 6px !important;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.85) !important;
+}
+
+.atv-context-item {
+  border-radius: 10px !important;
+}
+
+.atv-context-item:hover {
+  background: #0a84ff !important;
+}
+
+.atv-about-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    #22232b 0%,
+    #18181f 100%
+  ) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4) !important;
+}
+
+.atv-mobile-topbar {
+  background: linear-gradient(
+    135deg,
+    rgba(36, 37, 46, 0.72) 0%,
+    rgba(18, 18, 24, 0.76) 100%
+  ) !important;
+  backdrop-filter: blur(28px) saturate(210%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(210%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.22),
+    0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* ==========================================================================
+   Polished Card Badges, Shelf Headers & Missing Arbitrary Utilities
+   ========================================================================== */
+
+.text-\[8\.5px\] { font-size: 8.5px; line-height: 1.15; }
+.text-\[9px\] { font-size: 9px; line-height: 1.15; }
+.text-\[10px\] { font-size: 10px; line-height: 1.2; }
+.text-\[11px\] { font-size: 11px; line-height: 1.3; }
+.text-\[13px\] { font-size: 13px; line-height: 1.35; }
+@media (min-width: 640px) {
+  .sm\:text-\[13px\] { font-size: 13px; line-height: 1.35; }
+  .sm\:text-\[14px\] { font-size: 14px; line-height: 1.45; }
+}
+.max-w-\[1440px\] { max-width: 1440px; }
+.max-w-\[180px\] { max-width: 180px; }
+.max-w-\[320px\] { max-width: 320px; }
+.max-w-\[140px\] { max-width: 140px; }
+.max-h-\[680px\] { max-height: 680px; }
+.max-h-\[86vh\] { max-height: 86vh; }
+.bg-\[\#1c1c1e\] { background-color: #1c1c1e; }
+.bg-\[\#1c1c1f\] { background-color: #1c1c1f; }
+.bg-\[\#161618\] { background-color: #161618; }
+.bg-\[\#111113\] { background-color: #111113; }
+.bg-\[\#2c2c2e\] { background-color: #2c2c2e; }
+.bg-\[\#0a84ff\] { background-color: #0a84ff; }
+.hover\:bg-\[\#0071e3\]:hover { background-color: #0071e3; }
+.hover\:bg-\[\#2c2c2e\]:hover { background-color: #2c2c2e; }
+.text-\[\#0a84ff\] { color: #0a84ff; }
+.text-\[\#47a1ff\] { color: #47a1ff; }
+.text-\[\#ffd60a\] { color: #ffd60a; }
+.group:hover .group-hover\:text-\[\#47a1ff\] { color: #47a1ff; }
+.border-\[\#0a84ff\] { border-color: #0a84ff; }
+.focus\:border-\[\#0a84ff\]:focus { border-color: #0a84ff; }
+.rounded-\[14px\] { border-radius: 14px; }
+.z-\[130\] { z-index: 130; }
+.z-\[140\] { z-index: 140; }
+.z-\[160\] { z-index: 160; }
+
+/* Ultra-clean compact card badge (never obscures poster titles, zero blur overhead) */
+.atv-sub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 7px;
+  border-radius: 6px;
+  background: rgba(10, 12, 18, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.atv-sub-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #38bdf8;
+  box-shadow: 0 0 6px #38bdf8;
+}
+
+.atv-shelf {
+  margin-bottom: 30px;
+}
+
+.atv-shelf-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(10, 132, 255, 0.16);
+  border: 1px solid rgba(71, 161, 255, 0.35);
+  color: #7cc0ff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin-left: 8px;
+}
+
+.atv-see-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #64b5ff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.18s ease;
+}
+
+.atv-see-all-btn:hover {
+  background: rgba(10, 132, 255, 0.22);
+  border-color: rgba(71, 161, 255, 0.45);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   Sidebar "By Genre" 2-Column Compact Grid & Quick-Picker Pills
+   ========================================================================== */
+
+.atv-sidebar-genre-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.atv-sidebar-genre-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.atv-sidebar-genre-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.atv-sidebar-genre-chip--active {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+.atv-sidebar-all-genres-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.atv-sidebar-all-genres-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Mobile (HP) Full Compatibility & Zero-Lag Responsive System (< 768px)
+   ========================================================================== */
+
+.atv-mobile-only-block {
+  display: block;
+}
+
+@media (min-width: 768px) {
+  .atv-mobile-only-block {
+    display: none !important;
+  }
+}
+
+.atv-mobile-bottomnav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 58px;
+  padding: 0 6px env(safe-area-inset-bottom, 0px);
+  background: linear-gradient(180deg, #181920 0%, #101116 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.7);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  z-index: 120;
+  user-select: none;
+}
+
+@media (min-width: 768px) {
+  .atv-mobile-bottomnav {
+    display: none !important;
+  }
+}
+
+.atv-mobile-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 10px;
+  font-weight: 600;
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.atv-mobile-tab--active {
+  color: #64b5ff;
+}
+
+.atv-mobile-tab--active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: #0a84ff;
+  box-shadow: 0 0 8px #0a84ff;
+}
+
+@media (max-width: 767px) {
+  .app-main {
+    padding-top: 52px !important;
+    padding-bottom: 66px !important;
+  }
+
+  .atv-footer-shell {
+    padding-bottom: 64px !important;
+  }
+
+  /* Crisp Solid Surfaces on Mobile (Eliminates Mobile GPU Blur Lag) */
+  .atv-mobile-topbar {
+    background: linear-gradient(180deg, #191a22 0%, #13141a 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0 12px !important;
+  }
+
+  .atv-search-flyout {
+    left: 10px !important;
+    right: 10px !important;
+    top: 58px !important;
+    width: auto !important;
+    max-width: none !important;
+    background: #181920 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .atv-hero-stage {
+    height: 58vh;
+    min-height: 390px;
+    max-height: 480px;
+  }
+
+  .atv-hero-dots-wrap {
+    bottom: 10px;
+  }
+
+  .atv-liquid-bar-wrap {
+    top: 56px;
+    padding: 8px 10px 4px;
+  }
+
+  .atv-liquid-pill-bar {
+    background: #1a1b23 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 5px 6px;
+    gap: 5px;
+  }
+
+  .atv-liquid-pill {
+    height: 30px;
+    padding: 0 12px;
+    font-size: 11.5px;
+  }
+
+  .atv-liquid-badge,
+  .atv-btn-glass,
+  .atv-btn-circle {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(34, 36, 46, 0.92) !important;
+  }
+
+  .atv-btn-white,
+  .atv-btn-glass {
+    height: 38px;
+    padding: 0 16px !important;
+    font-size: 12.5px;
+  }
+
+  .atv-btn-circle {
+    width: 38px;
+    height: 38px;
+  }
+
+  .atv-shelf {
+    padding: 14px 0 10px;
+    margin-bottom: 14px;
+  }
+
+  .atv-shelf-header {
+    padding: 0 14px;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+
+  .atv-shelf-title-link {
+    font-size: 16px;
+  }
+
+  .atv-shelf-count-badge {
+    font-size: 10px;
+    padding: 1.5px 7px;
+    margin-left: 0;
+  }
+
+  .atv-see-all-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .atv-shelf-scroll {
+    gap: 12px;
+    padding: 4px 14px 12px;
+  }
+
+  .atv-card-poster {
+    width: 136px;
+  }
+
+  .atv-card-ordinal {
+    width: 150px;
+  }
+
+  .atv-card-landscape {
+    width: 236px;
+  }
+
+  .atv-catalog-grid {
+    gap: 12px;
+  }
+}

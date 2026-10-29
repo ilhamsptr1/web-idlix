@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1047" height="345" viewBox="0 0 1047 345" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <title>_Assets/macOS/Content Gradients/Epic Inline/Mask</title>
+    <defs>
+        <radialGradient cx="88.1834508%" cy="-22.4783597%" fx="88.1834508%" fy="-22.4783597%" r="507.867176%" gradientTransform="translate(0.881835,-0.224784),scale(0.329513,1.000000),rotate(180.000000),scale(1.000000,0.385100),translate(-0.881835,0.224784)" id="radialGradient-1">
+            <stop stop-color="#000000" stop-opacity="0" offset="0%"></stop>
+            <stop stop-color="#000000" stop-opacity="0.125765714" offset="43.9704359%"></stop>
+            <stop stop-color="#000000" stop-opacity="0.861560315" offset="54.1144327%"></stop>
+            <stop stop-color="#000000" offset="100%"></stop>
+            <stop stop-color="#000000" offset="100%"></stop>
+        </radialGradient>
+    </defs>
+    <g id="_Assets/macOS/Content-Gradients/Epic-Inline/Mask" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <rect id="Gradient" fill="url(#radialGradient-1)" fill-rule="nonzero" x="0" y="0" width="1047" height="345"></rect>
+    </g>
+</svg>

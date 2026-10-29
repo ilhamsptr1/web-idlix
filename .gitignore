@@ -1,0 +1,47 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# bundle & large binaries
+*.msixbundle
+*.msix
+*.appx
+*.exe
+*.zip
+
+# misc & scratch
+.DS_Store
+*.pem
+dev.log
+dev-error.log
+response.html
+scratch/
+scratch-screenshots.js
+.opencode/
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files
+.env*.local
+.env
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
