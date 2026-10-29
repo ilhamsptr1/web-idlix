@@ -445,27 +445,48 @@ export default function SiteHeader() {
         {/* Clean Crafted Sidebar Footer (Liquid Glass Control Dock) */}
         <div className="atv-win-sidebar-footer p-2.5">
           {!sidebarCollapsed ? (
-            <div className="rounded-2xl bg-gradient-to-b from-white/[0.05] to-white/[0.02] border border-white/10 p-2 space-y-2 backdrop-blur-xl shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.18),0_6px_20px_rgba(0,0,0,0.35)]">
-              {/* Creator Card */}
-              <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-white/[0.03] border border-white/6">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-white/20 to-white/5 border border-white/20 shadow-inner flex items-center justify-center text-[10.5px] font-bold text-white tracking-wider">
-                    IS
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-b from-white/[0.07] via-white/[0.03] to-white/[0.015] border border-white/12 p-2.5 backdrop-blur-2xl shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),0_8px_24px_rgba(0,0,0,0.45)] transition-all duration-300 hover:border-white/25 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),0_12px_32px_rgba(10,132,255,0.18)]">
+              {/* Subtle ambient light corner flare */}
+              <div className="pointer-events-none absolute -top-10 -left-10 w-24 h-24 rounded-full bg-[#0a84ff]/20 blur-2xl transition-all duration-500 group-hover:bg-[#0a84ff]/35 group-hover:scale-125" />
+
+              <div className="relative flex items-center justify-between gap-2.5">
+                {/* Creator Avatar & Identity */}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="relative shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0a84ff] via-[#0071e3] to-[#0051a8] border border-white/30 shadow-[0_4px_14px_rgba(10,132,255,0.45),inset_0_1px_1px_rgba(255,255,255,0.6)] flex items-center justify-center text-xs font-black text-white tracking-wider">
+                      IS
+                    </div>
+                    {/* Active Status Beacon */}
+                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0f1015] shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-[11.5px] font-semibold text-white/95 leading-tight">Ilham Saputra</span>
-                    <span className="text-[9.5px] text-white/45 leading-tight flex items-center gap-1.5 mt-0.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
-                      Developer
+
+                  <div className="flex flex-col min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[12px] font-bold text-white tracking-tight truncate">
+                        Ilham Saputra
+                      </span>
+                      {/* Verified Badge */}
+                      <span title="Verified Developer">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="#0a84ff" className="shrink-0 drop-shadow-[0_0_4px_rgba(10,132,255,0.6)]">
+                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                        </svg>
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-white/50 font-medium tracking-wide flex items-center gap-1 mt-0.5">
+                      <span>Developer</span>
+                      <span className="text-white/20">·</span>
+                      <span className="text-emerald-400 font-semibold">Online</span>
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+
+                {/* Social Connect Icons */}
+                <div className="flex items-center gap-1.5 shrink-0">
                   <a
                     href="https://www.instagram.com/ilhammsptra_/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/60 hover:text-white bg-white/[0.03] hover:bg-white/[0.12] border border-white/6 hover:border-white/20 transition-all"
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/60 hover:text-white bg-white/[0.04] hover:bg-gradient-to-tr hover:from-amber-500/25 hover:via-rose-500/25 hover:to-purple-500/25 border border-white/8 hover:border-rose-400/35 shadow-sm transition-all duration-200 hover:scale-110"
                     title="Instagram @ilhammsptra_"
                     aria-label="Instagram"
                   >
@@ -479,7 +500,7 @@ export default function SiteHeader() {
                     href="https://github.com/ilhamsptr1"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/60 hover:text-white bg-white/[0.03] hover:bg-white/[0.12] border border-white/6 hover:border-white/20 transition-all"
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/60 hover:text-white bg-white/[0.04] hover:bg-white/[0.14] border border-white/8 hover:border-white/25 shadow-sm transition-all duration-200 hover:scale-110"
                     title="GitHub @ilhamsptr1"
                     aria-label="GitHub"
                   >
@@ -489,36 +510,23 @@ export default function SiteHeader() {
                   </a>
                 </div>
               </div>
-
-              {/* Settings Action Row */}
-              <button
-                type="button"
-                data-testid="sidebar-settings-btn"
-                onClick={() => setSettingsModalOpen(true)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-white/80 hover:text-white bg-white/[0.04] hover:bg-white/[0.1] border border-white/6 hover:border-white/18 transition-all cursor-pointer shadow-sm"
-              >
-                <div className="flex items-center gap-2">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white/60">
-                    <circle cx="12" cy="12" r="3" />
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                  </svg>
-                  <span>Pengaturan</span>
-                </div>
-                <span className="px-2 py-0.5 rounded-md bg-gradient-to-br from-white/15 to-white/5 border border-white/15 text-[10px] font-bold text-white tracking-wider shadow-sm">
-                  {appSettings.streamingQuality}
-                </span>
-              </button>
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-1.5">
+            <div className="flex flex-col items-center gap-2">
+              <div className="relative">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#0a84ff] to-[#0051a8] border border-white/30 shadow-[0_2px_10px_rgba(10,132,255,0.4)] flex items-center justify-center text-[10px] font-black text-white">
+                  IS
+                </div>
+                <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0f1015]" />
+              </div>
               <a
                 href="https://www.instagram.com/ilhammsptra_/"
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Instagram: @ilhammsptra_"
-                className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/5 hover:bg-white/15 text-neutral-400 hover:text-white transition"
+                className="w-8 h-8 rounded-xl flex items-center justify-center bg-white/[0.04] hover:bg-white/[0.12] text-neutral-400 hover:text-white border border-white/8 hover:border-white/20 transition"
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
                   <circle cx="12" cy="12" r="4"/>
                   <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
@@ -529,24 +537,12 @@ export default function SiteHeader() {
                 target="_blank"
                 rel="noopener noreferrer"
                 title="GitHub: @ilhamsptr1"
-                className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/5 hover:bg-white/15 text-neutral-400 hover:text-white transition"
+                className="w-8 h-8 rounded-xl flex items-center justify-center bg-white/[0.04] hover:bg-white/[0.12] text-neutral-400 hover:text-white border border-white/8 hover:border-white/20 transition"
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
                 </svg>
               </a>
-              <button
-                type="button"
-                data-testid="sidebar-settings-btn"
-                onClick={() => setSettingsModalOpen(true)}
-                title="Pengaturan Player & Subtitle"
-                className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/5 hover:bg-white/15 text-neutral-400 hover:text-white transition"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                </svg>
-              </button>
             </div>
           )}
         </div>

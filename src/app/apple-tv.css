@@ -245,7 +245,7 @@ nextjs-portal,
   color: rgba(255, 255, 255, 0.48);
 }
 
-/* Sidebar Navigation Scroll Area — Clean Hidden Scrollbar */
+/* Sidebar Navigation Scroll Area: Clean Hidden Scrollbar */
 .atv-win-nav-scroll {
   flex: 1 1 0%;
   min-height: 0;
@@ -796,7 +796,7 @@ nextjs-portal,
   pointer-events: none;
 }
 
-/* OrdinalLockupView.xaml (Top 10 Ranked Cards — CornerRadius=19, Top-Left 40px Gradient Number) */
+/* OrdinalLockupView.xaml (Top 10 Ranked Cards: CornerRadius=19, Top-Left 40px Gradient Number) */
 .atv-ordinal-lockup {
   border-radius: 19px;
 }
@@ -1149,15 +1149,15 @@ nextjs-portal,
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 34px;
-  padding: 0 8px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: rgba(255, 255, 255, 0.78);
+  height: 35px;
+  padding: 0 10px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.18), 0 2px 6px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(255, 255, 255, 0.85);
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
@@ -1166,17 +1166,17 @@ nextjs-portal,
 }
 
 .atv-glass-genre-tile:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 100%);
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.4), 0 4px 14px rgba(0, 0, 0, 0.35);
   color: #ffffff;
   transform: translateY(-1px);
 }
 
 .atv-glass-genre-tile--active {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.07) 100%) !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+  background: linear-gradient(135deg, rgba(10, 132, 255, 0.35) 0%, rgba(10, 132, 255, 0.15) 100%) !important;
+  border-color: rgba(10, 132, 255, 0.55) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 0 16px rgba(10, 132, 255, 0.4) !important;
   color: #ffffff !important;
   font-weight: 600 !important;
 }
@@ -1185,29 +1185,30 @@ nextjs-portal,
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   width: 100%;
-  height: 36px;
+  height: 37px;
   margin-top: 8px;
   padding: 0 12px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: rgba(255, 255, 255, 0.72);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.18), 0 2px 8px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(255, 255, 255, 0.85);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: none;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .atv-glass-all-genres:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%);
-  border-color: rgba(255, 255, 255, 0.22);
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.3), 0 4px 12px rgba(0, 0, 0, 0.28);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.32);
   color: #ffffff;
+  transform: translateY(-1px);
 }
 
 /* 4. iOS 26 Liquid Glass Hero Capsules & Action Buttons */
@@ -1459,7 +1460,7 @@ nextjs-portal,
     0 0 14px rgba(10, 132, 255, 0.24);
 }
 
-/* 7. Card Lockups (GPU-Optimized Specular Rim & Chin Bar — Zero Blur Overhead) */
+/* 7. Card Lockups (GPU-Optimized Specular Rim & Chin Bar: Zero Blur Overhead) */
 .atv-lockup {
   border-radius: 16px !important;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55) !important;
