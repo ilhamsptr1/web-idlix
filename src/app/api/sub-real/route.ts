@@ -211,6 +211,33 @@ export async function GET(request: NextRequest) {
       return [];
     }
 
+    // Wyzie aggregator (many community sources). Needs WYZIE_API_KEY; skipped silently when absent.
+    async function wyzieList(l: string): Promise<{ src: string }[]> {
+      const key = process.env.WYZIE_API_KEY;
+      if (!key) return [];
+      try {
+        const q = new URLSearchParams({ id: imdb, language: l, key });
+        if (type === 'tv') {
+          q.set('season', season);
+          q.set('episode', episode);
+        }
+        const r = await fetch(`https://sub.wyzie.io/search?${q.toString()}`, {
+          signal: AbortSignal.timeout(7000),
+          cache: 'no-store'
+        });
+        if (!r.ok) return [];
+        const arr = await r.json();
+        if (!Array.isArray(arr)) return [];
+        return arr
+          .filter((s: any) => s?.url && !s?.isHearingImpaired)
+          .concat(arr.filter((s: any) => s?.url && s?.isHearingImpaired))
+          .slice(0, 5)
+          .map((s: any) => ({ src: String(s.url) }));
+      } catch {
+        return [];
+      }
+    }
+
     let cues: Cue[] = [];
     let source = '';
     let osAll: Array<{ lang: string; url: string }> = [];
@@ -223,8 +250,10 @@ export async function GET(request: NextRequest) {
       source = 'english';
     }
 
+    // Stage 2: OpenSubtitles v3 (native Indonesian / English)
+    let osIndo: Array<{ lang: string; url: string }> = [];
+    let osEng: Array<{ lang: string; url: string }> = [];
     if (!cues.length) {
-      // Check OpenSubtitles v3 Stremio Addon for native Indonesian / English subtitles BEFORE machine translation!
       try {
         const osPath =
           type === 'tv'
@@ -242,42 +271,34 @@ export async function GET(request: NextRequest) {
           const osData = await osRes.json();
           const subs: Array<{ lang: string; url: string }> = osData?.subtitles || [];
           osAll = subs;
-          const osIndo = subs.filter((s) => s.lang === 'ind' || s.lang === 'id' || s.lang === 'may');
-          const osEng = subs.filter((s) => s.lang === 'eng' || s.lang === 'en');
-          if (lang === 'id') {
-            cues = await load(osIndo.slice(0, 5).map((s) => ({ src: s.url })));
-            if (cues.length) {
-              source = 'opensubtitles-id';
-            } else {
-              let enCues = await load(english);
-              if (!enCues.length) {
-                enCues = await load(osEng.slice(0, 5).map((s) => ({ src: s.url })));
-              }
-              if (enCues.length) {
-                cues = await translateCues(enCues);
-                source = 'english-translated-id';
-              }
-            }
-          } else {
-            cues = await load(osEng.slice(0, 3).map((s) => ({ src: s.url })));
-            if (cues.length) source = 'opensubtitles-en';
-          }
+          osIndo = subs.filter((s) => s.lang === 'ind' || s.lang === 'id' || s.lang === 'may');
+          osEng = subs.filter((s) => s.lang === 'eng' || s.lang === 'en');
         }
       } catch {
         // ignore fallback error
       }
+      const osWanted = lang === 'id' ? osIndo : osEng;
+      cues = await load(osWanted.slice(0, lang === 'id' ? 5 : 3).map((s) => ({ src: s.url })));
+      if (cues.length) source = lang === 'id' ? 'opensubtitles-id' : 'opensubtitles-en';
     }
 
-    // Final fallback if OpenSubtitles timed out and we still have upstream English tracks to translate
+    // Stage 3: Wyzie native subtitle in the requested language
+    if (!cues.length) {
+      cues = await load(await wyzieList(lang === 'id' ? 'id' : 'en'));
+      if (cues.length) source = lang === 'id' ? 'wyzie-id' : 'wyzie-en';
+    }
+
+    // Stage 4 (Indonesian only): translate English, then any other language
     if (!cues.length && lang === 'id') {
-      const en = await load(english);
+      let en = await load(english);
+      if (!en.length) en = await load(osEng.slice(0, 5).map((s) => ({ src: s.url })));
+      if (!en.length) en = await load(await wyzieList('en'));
       if (en.length) {
         cues = await translateCues(en);
         source = 'english-translated-id';
       }
     }
 
-    // Last resort: translate ANY available language (auto-detected) into Indonesian
     if (!cues.length && lang === 'id' && osAll.length) {
       const others = osAll.filter((s) => !['ind', 'id', 'eng', 'en'].includes(s.lang));
       const preferred = ['fre', 'spa', 'por', 'pob', 'ger', 'ita', 'dut', 'nld'];
