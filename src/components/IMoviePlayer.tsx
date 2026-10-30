@@ -147,11 +147,14 @@ export default function IMoviePlayer({
     const tvQ = isSeries ? `&season=${seasonNumber}&episode=${episodeNumber}` : '';
     const list: ServerOption[] = [
       {
-        id: 'nontongo-indo',
-        name: 'Server 1 · Cinema HD (Sub Indo Otomatis)',
-        badge: 'SUB INDO OTOMATIS',
+        id: 'vidsrc-vip',
+        name: 'Server 1 · VidSrc (Sub Indo Sinkron)',
+        badge: 'SUB INDO SINKRON',
         kind: 'embed',
-        url: `${cleanBase}&srv=0`
+        // ds_lang=id makes the player pick Indonesian as its default subtitle, so it stays synced with the video.
+        url: isSeries
+          ? `https://vsembed.ru/embed/tv/${imdbId || resolvedTmdbId}/${seasonNumber}/${episodeNumber}?ds_lang=id`
+          : `https://vsembed.ru/embed/movie/${imdbId || resolvedTmdbId}?ds_lang=id`
       },
       {
         id: 'multiembed',
@@ -172,13 +175,11 @@ export default function IMoviePlayer({
           : `https://www.2embed.cc/embed/${imdbId}`
       },
       {
-        id: 'vidsrc-vip',
-        name: 'Server 4 · VidSrc VIP (CC Sub Indo)',
-        badge: 'CC SUB INDO',
+        id: 'nontongo-indo',
+        name: 'Server 4 · Cinema HD (Sub Indo Otomatis)',
+        badge: 'SUB INDO OTOMATIS',
         kind: 'embed',
-        url: isSeries
-          ? `https://vidsrc.to/embed/tv/${imdbId || resolvedTmdbId}/${seasonNumber}/${episodeNumber}`
-          : `https://vidsrc.to/embed/movie/${imdbId || resolvedTmdbId}`
+        url: `${cleanBase}&srv=0`
       },
       {
         id: 'nontongo-cloud',
@@ -219,7 +220,14 @@ export default function IMoviePlayer({
     return list;
   }, [isSeries, imdbId, resolvedTmdbId, seasonNumber, episodeNumber, item.slug]);
 
-  const [activeServerId, setActiveServerId] = useState<string>('nontongo-indo');
+  const [activeServerId, setActiveServerId] = useState<string>('vidsrc-vip');
+  // Servers whose own player already renders a synced Indonesian subtitle (no external HUD needed).
+  const NATIVE_SUB_SERVERS = ['nontongo-indo', 'vidsrc-vip'];
+  const [hudOverride, setHudOverride] = useState(false);
+  useEffect(() => {
+    setHudOverride(false);
+  }, [activeServerId, imdbId, seasonNumber, episodeNumber]);
+  const hudAllowedOnServer = !NATIVE_SUB_SERVERS.includes(activeServerId) || (activeServerId === 'vidsrc-vip' && hudOverride);
   const userPickedServer = useRef(false);
   const [subtitles, setSubtitles] = useState<Array<{ lang: string; label: string; path: string }>>([
     { lang: 'id', label: 'Bahasa Indonesia (Sub Indo Resmi)', path: `/api/sub-real?imdb=${imdbId}&type=${isSeries ? 'tv' : 'movie'}&s=${seasonNumber}&e=${episodeNumber}&lang=id` },
@@ -279,12 +287,12 @@ export default function IMoviePlayer({
   // HUD timer for synchronized subtitle display over embed video frames
   useEffect(() => {
     if (!isPlaying || !subIndoHudEnabled || !hudPlaying || activeSubLang === 'off') return;
-    if (activeServerId === 'nontongo-indo') return;
+    if (!hudAllowedOnServer) return;
     const timer = setInterval(() => {
       setHudElapsed((prev) => prev + 0.25);
     }, 250);
     return () => clearInterval(timer);
-  }, [isPlaying, subIndoHudEnabled, hudPlaying, activeSubLang, activeServerId]);
+  }, [isPlaying, subIndoHudEnabled, hudPlaying, activeSubLang, hudAllowedOnServer]);
 
   // Reset HUD elapsed timer whenever media or server changes.
   // Third-party embeds cannot report playback time across origins, so the timer
@@ -1128,9 +1136,11 @@ export default function IMoviePlayer({
                     setActiveServerId(srv.id);
                     markPlayerLoading();
                     const toastText =
-                      srv.id === 'nontongo-indo' || srv.id === 'nontongo-cloud'
+                      srv.id === 'vidsrc-vip'
+                        ? `${srv.name} · Sub Indonesia dipilih otomatis di player`
+                        : srv.id === 'nontongo-indo' || srv.id === 'nontongo-cloud'
                         ? `${srv.name} · Sub Indo Otomatis Aktif`
-                        : srv.id === 'vidsrc-vip' || srv.id === 'vidsrc-sh' || srv.id === 'autoembed'
+                        : srv.id === 'vidsrc-sh' || srv.id === 'autoembed'
                         ? `${srv.name} · Cek CC Player / Sub Indo HUD`
                         : `${srv.name} · Tekan ▶ Putar Sub Indo`;
                     showToast(toastText);
@@ -1625,7 +1635,21 @@ export default function IMoviePlayer({
                   </div>
                 </div>
               )}
-              {activeServer.id !== 'nontongo-indo' && (
+              {activeServer.id === 'vidsrc-vip' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHudOverride((v) => !v);
+                    showToast(hudOverride ? 'Sub Indo bawaan VidSrc dipakai' : 'Sub Indo IMovie aktif: tekan ▶ Putar saat film mulai');
+                  }}
+                  title="Jika subtitle Indonesia bawaan player tidak muncul, pakai subtitle IMovie"
+                  className="absolute top-2 left-2 z-[45] h-8 px-3 rounded-full text-[11px] font-bold text-white border border-white/25 backdrop-blur-xl cursor-pointer"
+                  style={{ background: 'rgba(12, 14, 20, 0.85)' }}
+                >
+                  {hudOverride ? '↩ Pakai Sub Bawaan' : '💬 Sub Indo tidak muncul?'}
+                </button>
+              )}
+              {hudAllowedOnServer && (
                 <button
                   type="button"
                   onClick={toggleFrameFullscreen}
@@ -1637,7 +1661,7 @@ export default function IMoviePlayer({
                   {frameFullscreen ? '✕ Keluar' : '⛶ Layar Penuh'}
                 </button>
               )}
-              {subIndoHudEnabled && activeSubLang !== 'off' && activeServer.id !== 'nontongo-indo' && (
+              {subIndoHudEnabled && activeSubLang !== 'off' && hudAllowedOnServer && (
                 <div
                   style={{
                     position: 'absolute',
