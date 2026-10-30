@@ -336,6 +336,7 @@ export async function GET(request: NextRequest) {
         <span id="stream-status-text">${title.replace(/</g, '&lt;')}</span>
       </div>
 
+      <button type="button" id="fs-btn" class="glass-pill" aria-label="Layar penuh" style="cursor:pointer;font-size:13px;padding:5px 11px;">⛶</button>
       <button type="button" id="gear-btn" class="glass-pill" aria-label="Pengaturan" style="cursor:pointer;font-size:15px;padding:5px 11px;">⚙</button>
       <div id="settings-panel" style="display:none;position:absolute;top:44px;right:0;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:auto;">
         <!-- Interactive Subtitle Size & Color Controls inside Player -->
@@ -600,7 +601,8 @@ export async function GET(request: NextRequest) {
       function syncNativeTracks() {
         try {
           if (!video || !video.textTracks || !video.textTracks.length) return;
-          var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+          var isFs = (!!fsEl && fsEl !== stage) || !!video.webkitDisplayingFullscreen;
           for (var t = 0; t < video.textTracks.length; t++) {
             var trk = video.textTracks[t];
             if (subLang === 'off') {
@@ -727,7 +729,13 @@ export async function GET(request: NextRequest) {
         if (video) video.style.display = 'none';
 
         isFallbackMode = true;
-        isFallbackPlaying = true;
+        isFallbackPlaying = false;
+        fallbackElapsed = initialStartTime > 0 ? initialStartTime : 0;
+        if (pauseToggle) {
+          pauseToggle.textContent = '▶ Putar';
+          pauseToggle.classList.add('active');
+        }
+        statusText.textContent = 'Tekan ▶ Putar (menu ⚙) saat film mulai agar subtitle sinkron';
         if (fallbackTimer) clearInterval(fallbackTimer);
         fallbackTimer = setInterval(function() {
           if (isFallbackPlaying) {
@@ -966,6 +974,29 @@ export async function GET(request: NextRequest) {
         }
       }
       const gearBtn = document.getElementById('gear-btn');
+      const fsBtn = document.getElementById('fs-btn');
+      // Fullscreen the whole stage so the custom subtitle overlay stays visible.
+      // iPhone Safari cannot fullscreen a div, so fall back to the native video player (native cues).
+      if (fsBtn) {
+        fsBtn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+          if (fsEl) {
+            (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            return;
+          }
+          var req = stage.requestFullscreen || stage.webkitRequestFullscreen;
+          if (req) {
+            try {
+              var pr = req.call(stage);
+              if (pr && pr.catch) pr.catch(function() {});
+            } catch (err) {}
+          } else if (video.webkitEnterFullscreen) {
+            syncNativeTracks();
+            try { video.webkitEnterFullscreen(); } catch (err) {}
+          }
+        });
+      }
       const settingsPanel = document.getElementById('settings-panel');
       gearBtn.addEventListener('click', function(e) {
         e.stopPropagation();

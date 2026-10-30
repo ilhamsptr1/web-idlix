@@ -279,16 +279,19 @@ export default function IMoviePlayer({
   // HUD timer for synchronized subtitle display over embed video frames
   useEffect(() => {
     if (!isPlaying || !subIndoHudEnabled || !hudPlaying || activeSubLang === 'off') return;
+    if (activeServerId === 'nontongo-indo') return;
     const timer = setInterval(() => {
       setHudElapsed((prev) => prev + 0.25);
     }, 250);
     return () => clearInterval(timer);
-  }, [isPlaying, subIndoHudEnabled, hudPlaying, activeSubLang]);
+  }, [isPlaying, subIndoHudEnabled, hudPlaying, activeSubLang, activeServerId]);
 
-  // Reset HUD elapsed timer whenever media or server changes
+  // Reset HUD elapsed timer whenever media or server changes.
+  // Third-party embeds cannot report playback time across origins, so the timer
+  // stays paused until the viewer presses "Putar" at the moment the film starts.
   useEffect(() => {
     setHudElapsed(0);
-    setHudPlaying(true);
+    setHudPlaying(false);
     setIntroHudNotice(true);
   }, [imdbId, seasonNumber, episodeNumber, activeServerId]);
 
@@ -416,6 +419,42 @@ export default function IMoviePlayer({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [frameFullscreen, setFrameFullscreen] = useState(false);
+
+  // Fullscreen on the wrapper (not the iframe) so the subtitle overlay stays visible.
+  // iPhone Safari cannot fullscreen a div, so a fixed full-viewport layout is used as fallback.
+  const toggleFrameFullscreen = () => {
+    const el = frameRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    const doc = document as Document & { webkitExitFullscreen?: () => void; webkitFullscreenElement?: Element | null };
+    if (frameFullscreen) {
+      setFrameFullscreen(false);
+      if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+        (doc.exitFullscreen?.() || doc.webkitExitFullscreen?.()) as unknown;
+      }
+      return;
+    }
+    setFrameFullscreen(true);
+    try {
+      const p = el?.requestFullscreen?.() ?? el?.webkitRequestFullscreen?.();
+      (p as Promise<void> | undefined)?.catch?.(() => {});
+    } catch {}
+  };
+
+  useEffect(() => {
+    const onChange = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+        setFrameFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    document.addEventListener('webkitfullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      document.removeEventListener('webkitfullscreenchange', onChange);
+    };
+  }, []);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const playerStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1512,9 +1551,14 @@ export default function IMoviePlayer({
 
         {/* Main 16:9 Cinema Video Frame */}
         <div
-          className={`relative w-full aspect-video mx-auto rounded-2xl overflow-hidden bg-black border border-white/15 shadow-2xl transition-all duration-500 ${
-            theaterMode ? 'max-h-[84vh]' : 'max-h-[680px]'
-          }`}
+          ref={frameRef}
+          className={
+            frameFullscreen
+              ? 'fixed inset-0 z-[200] w-screen h-[100dvh] bg-black overflow-hidden'
+              : `relative w-full aspect-video mx-auto rounded-2xl overflow-hidden bg-black border border-white/15 shadow-2xl transition-all duration-500 ${
+                  theaterMode ? 'max-h-[84vh]' : 'max-h-[680px]'
+                }`
+          }
           style={{
             boxShadow: dimmerActive
               ? '0 0 60px rgba(0, 0, 0, 0.95), 0 0 40px rgba(10, 132, 255, 0.25)'
@@ -1578,7 +1622,19 @@ export default function IMoviePlayer({
                   </div>
                 </div>
               )}
-              {subIndoHudEnabled && activeSubLang !== 'off' && (
+              {activeServer.id !== 'nontongo-indo' && (
+                <button
+                  type="button"
+                  onClick={toggleFrameFullscreen}
+                  aria-label={frameFullscreen ? 'Keluar layar penuh' : 'Layar penuh dengan subtitle'}
+                  title={frameFullscreen ? 'Keluar layar penuh' : 'Layar penuh (subtitle tetap tampil)'}
+                  className="absolute top-2 right-2 z-[45] h-9 px-3 rounded-full text-xs font-bold text-white border border-white/25 backdrop-blur-xl cursor-pointer"
+                  style={{ background: 'rgba(12, 14, 20, 0.85)' }}
+                >
+                  {frameFullscreen ? '✕ Keluar' : '⛶ Layar Penuh'}
+                </button>
+              )}
+              {subIndoHudEnabled && activeSubLang !== 'off' && activeServer.id !== 'nontongo-indo' && (
                 <div
                   style={{
                     position: 'absolute',
@@ -1691,7 +1747,11 @@ export default function IMoviePlayer({
                   ) : subStatus === 'ready' && introHudNotice ? (
                     <div className="px-3.5 py-1.5 rounded-full bg-black/85 border border-emerald-500/40 text-emerald-300 text-xs font-semibold shadow-lg backdrop-blur-md flex items-center gap-2 pointer-events-auto animate-pulse">
                       <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      <span>Subtitle Indonesia Aktif ({realCues.length} dialog) · Muncul otomatis saat ada percakapan</span>
+                      <span>
+                        {hudPlaying
+                          ? `Subtitle Indonesia berjalan (${realCues.length} dialog)`
+                          : 'Tekan ▶ Putar saat film mulai agar subtitle sinkron'}
+                      </span>
                     </div>
                   ) : (item.country === 'Indonesia' || item.originalLanguage === 'id') ? (
                     <div className="px-3.5 py-1.5 rounded-full bg-black/85 border border-amber-500/40 text-amber-300 text-xs font-semibold shadow-lg backdrop-blur-md flex items-center gap-2 pointer-events-auto">
