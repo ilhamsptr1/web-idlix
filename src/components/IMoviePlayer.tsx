@@ -148,15 +148,15 @@ export default function IMoviePlayer({
     const list: ServerOption[] = [
       {
         id: 'nontongo-indo',
-        name: 'Server 1 · Cinema HD (Clean)',
-        badge: 'SUB INDO',
+        name: 'Server 1 · Cinema HD (Sub Indo Otomatis)',
+        badge: 'SUB INDO OTOMATIS',
         kind: 'embed',
         url: `${cleanBase}&srv=0`
       },
       {
         id: 'multiembed',
-        name: 'Server 2 · MultiEmbed HD',
-        badge: 'SUB INDO',
+        name: 'Server 2 · MultiEmbed HD (Pilihan CC)',
+        badge: 'CC PILIHAN',
         kind: 'embed',
         url: isSeries
           ? `https://multiembed.mov/?video_id=${resolvedTmdbId || imdbId}&tmdb=${resolvedTmdbId ? 1 : 0}&s=${seasonNumber}&e=${episodeNumber}`
@@ -164,8 +164,8 @@ export default function IMoviePlayer({
       },
       {
         id: '2embed',
-        name: 'Server 3 · 2Embed HD',
-        badge: 'SUB INDO',
+        name: 'Server 3 · 2Embed HD (Fast Stream)',
+        badge: 'SUB INDO HUD',
         kind: 'embed',
         url: isSeries
           ? `https://www.2embed.cc/embedtv/${imdbId}&s=${seasonNumber}&e=${episodeNumber}`
@@ -173,8 +173,8 @@ export default function IMoviePlayer({
       },
       {
         id: 'vidsrc-vip',
-        name: 'Server 4 · VidSrc VIP',
-        badge: 'SUB INDO',
+        name: 'Server 4 · VidSrc VIP (CC Sub Indo)',
+        badge: 'CC SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://vidsrc.to/embed/tv/${imdbId || resolvedTmdbId}/${seasonNumber}/${episodeNumber}`
@@ -182,15 +182,15 @@ export default function IMoviePlayer({
       },
       {
         id: 'nontongo-cloud',
-        name: 'Server 5 · Cloud Stream',
-        badge: 'SUB INDO',
+        name: 'Server 5 · Cloud Stream (Sub Indo Otomatis)',
+        badge: 'SUB INDO OTOMATIS',
         kind: 'embed',
         url: `${cleanBase}&srv=1`
       },
       {
         id: 'smashystream',
-        name: 'Server 6 · SmashyStream',
-        badge: 'SUB INDO',
+        name: 'Server 6 · SmashyStream (Backup)',
+        badge: 'SUB INDO HUD',
         kind: 'embed',
         url: isSeries
           ? `https://smashystream.xyz/playere.php?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
@@ -198,8 +198,8 @@ export default function IMoviePlayer({
       },
       {
         id: 'autoembed',
-        name: 'Server 7 · AutoEmbed',
-        badge: 'SUB INDO',
+        name: 'Server 7 · AutoEmbed (CC Sub Indo)',
+        badge: 'CC SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://player.autoembed.cc/embed/tv/${imdbId || resolvedTmdbId}/${seasonNumber}/${episodeNumber}`
@@ -207,8 +207,8 @@ export default function IMoviePlayer({
       },
       {
         id: 'vidsrc-sh',
-        name: 'Server 8 · VidSrc Backup',
-        badge: 'SUB INDO',
+        name: 'Server 8 · VidSrc Backup (CC Sub Indo)',
+        badge: 'CC SUB INDO',
         kind: 'embed',
         url: isSeries
           ? `https://vidsrc.sh/embed/tv?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
@@ -1127,9 +1127,12 @@ export default function IMoviePlayer({
                     userPickedServer.current = true;
                     setActiveServerId(srv.id);
                     markPlayerLoading();
-                    const toastText = srv.id === 'nontongo-indo'
-                      ? 'Server 1 · Cinema HD (Sub Indo Bawaan)'
-                      : `Server ${i + 1} · Sub Indo HUD Aktif`;
+                    const toastText =
+                      srv.id === 'nontongo-indo' || srv.id === 'nontongo-cloud'
+                        ? `${srv.name} · Sub Indo Otomatis Aktif`
+                        : srv.id === 'vidsrc-vip' || srv.id === 'vidsrc-sh' || srv.id === 'autoembed'
+                        ? `${srv.name} · Cek CC Player / Sub Indo HUD`
+                        : `${srv.name} · Tekan ▶ Putar Sub Indo`;
                     showToast(toastText);
                   }}
                   className={`px-3 h-8 rounded-full text-xs font-semibold transition-colors ${
