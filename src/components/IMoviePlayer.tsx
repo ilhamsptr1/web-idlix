@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import type { CatalogItem } from '@/lib/store';
+import { isIndonesian, type CatalogItem } from '@/lib/store';
 import { useApp } from '@/context/AppContext';
 
 export interface ServerOption {
@@ -92,16 +92,14 @@ export default function IMoviePlayer({
 
   const isSeries = item.type === 'series';
   const imdbId = item.imdbId || (isSeries ? 'tt1196946' : 'tt15239678');
-  const [resolvedTmdbId, setResolvedTmdbId] = useState<number>(
-    item.tmdbId || (isSeries ? 5920 : 693134)
-  );
+  const [resolvedTmdbId, setResolvedTmdbId] = useState<number>(item.tmdbId || 0);
 
   // Pre-warm the video stream manifest & Indonesian subtitle in the background as soon as the movie page opens!
   useEffect(() => {
     if (!imdbId || !imdbId.startsWith('tt')) return;
     const t = isSeries ? 'tv' : 'movie';
     fetch(
-      `/api/clean-embed?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(resolvedTmdbId || '')}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&slug=${encodeURIComponent(item.slug)}&warm=1`
+      `/api/clean-embed?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(resolvedTmdbId > 0 ? String(resolvedTmdbId) : '')}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&slug=${encodeURIComponent(item.slug)}&warm=1`
     ).catch(() => {});
     fetch(
       `/api/sub-real?imdb=${encodeURIComponent(imdbId)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&lang=id`
@@ -110,7 +108,7 @@ export default function IMoviePlayer({
 
   // Dynamically verify/resolve exact TMDB ID (moviedb_id) from Cinemeta only if missing
   useEffect(() => {
-    setResolvedTmdbId(item.tmdbId || (isSeries ? 5920 : 693134));
+    setResolvedTmdbId(item.tmdbId || 0);
     if (item.tmdbId && item.tmdbId > 0) return;
     if (!imdbId || !imdbId.startsWith('tt')) return;
     let cancelled = false;
@@ -137,90 +135,169 @@ export default function IMoviePlayer({
   const secondaryHlsStream = item.streams?.backupHlsUrl || '';
   const directMp4Stream = item.streams?.mp4Url || '';
 
+  const isIndo = isIndonesian(item);
+
   const servers: ServerOption[] = useMemo(() => {
     const cleanBase = `/api/clean-embed?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(
-      resolvedTmdbId || ''
+      resolvedTmdbId > 0 ? String(resolvedTmdbId) : ''
     )}&type=${isSeries ? 'tv' : 'movie'}&s=${seasonNumber}&e=${episodeNumber}&slug=${encodeURIComponent(
       item.slug
     )}`;
 
-    const tvQ = isSeries ? `&season=${seasonNumber}&episode=${episodeNumber}` : '';
-    const list: ServerOption[] = [
-      {
-        id: 'vidsrc-vip',
-        name: 'Server 1 · VidSrc (Sub Indo Sinkron)',
-        badge: 'SUB INDO SINKRON',
-        kind: 'embed',
-        // ds_lang=id makes the player pick Indonesian as its default subtitle, so it stays synced with the video.
-        url: isSeries
-          ? `https://vsembed.ru/embed/tv/${imdbId || resolvedTmdbId}/${seasonNumber}/${episodeNumber}?ds_lang=id`
-          : `https://vsembed.ru/embed/movie/${imdbId || resolvedTmdbId}?ds_lang=id`
-      },
-      {
-        id: 'multiembed',
-        name: 'Server 2 · MultiEmbed HD (Pilihan CC)',
-        badge: 'CC PILIHAN',
-        kind: 'embed',
-        url: isSeries
-          ? `https://multiembed.mov/?video_id=${resolvedTmdbId || imdbId}&tmdb=${resolvedTmdbId ? 1 : 0}&s=${seasonNumber}&e=${episodeNumber}`
-          : `https://multiembed.mov/?video_id=${resolvedTmdbId || imdbId}&tmdb=${resolvedTmdbId ? 1 : 0}`
-      },
-      {
-        id: '2embed',
-        name: 'Server 3 · 2Embed HD (Fast Stream)',
-        badge: 'SUB INDO HUD',
-        kind: 'embed',
-        url: isSeries
-          ? `https://www.2embed.cc/embedtv/${imdbId}&s=${seasonNumber}&e=${episodeNumber}`
-          : `https://www.2embed.cc/embed/${imdbId}`
-      },
-      {
-        id: 'nontongo-indo',
-        name: 'Server 4 · Cinema HD (Sub Indo Otomatis)',
-        badge: 'SUB INDO OTOMATIS',
-        kind: 'embed',
-        url: `${cleanBase}&srv=0`
-      },
-      {
-        id: 'nontongo-cloud',
-        name: 'Server 5 · Cloud Stream (Sub Indo Otomatis)',
-        badge: 'SUB INDO OTOMATIS',
-        kind: 'embed',
-        url: `${cleanBase}&srv=1`
-      },
-      {
-        id: 'smashystream',
-        name: 'Server 6 · SmashyStream (Backup)',
-        badge: 'SUB INDO HUD',
-        kind: 'embed',
-        url: isSeries
-          ? `https://smashystream.xyz/playere.php?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
-          : `https://smashystream.xyz/playere.php?imdb=${imdbId}`
-      },
-      {
-        id: 'autoembed',
-        name: 'Server 7 · AutoEmbed (CC Sub Indo)',
-        badge: 'CC SUB INDO',
-        kind: 'embed',
-        url: isSeries
-          ? `https://player.autoembed.cc/embed/tv/${imdbId || resolvedTmdbId}/${seasonNumber}/${episodeNumber}`
-          : `https://player.autoembed.cc/embed/movie/${imdbId || resolvedTmdbId}`
-      },
-      {
-        id: 'vidsrc-sh',
-        name: 'Server 8 · VidSrc Backup (CC Sub Indo)',
-        badge: 'CC SUB INDO',
-        kind: 'embed',
-        url: isSeries
-          ? `https://vidsrc.sh/embed/tv?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
-          : `https://vidsrc.sh/embed/movie?imdb=${imdbId}`
-      }
-    ];
-    void tvQ;
-    return list;
-  }, [isSeries, imdbId, resolvedTmdbId, seasonNumber, episodeNumber, item.slug]);
+    const multiEmbedUrl = isSeries
+      ? `https://multiembed.mov/?video_id=${resolvedTmdbId > 0 ? resolvedTmdbId : imdbId}&tmdb=${resolvedTmdbId > 0 ? 1 : 0}&s=${seasonNumber}&e=${episodeNumber}`
+      : `https://multiembed.mov/?video_id=${resolvedTmdbId > 0 ? resolvedTmdbId : imdbId}&tmdb=${resolvedTmdbId > 0 ? 1 : 0}`;
 
-  const [activeServerId, setActiveServerId] = useState<string>('vidsrc-vip');
+    const vidsrcUrl = isSeries
+      ? `https://vsembed.ru/embed/tv/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}/${seasonNumber}/${episodeNumber}?ds_lang=id`
+      : `https://vsembed.ru/embed/movie/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}?ds_lang=id`;
+
+    // Indonesian films: MultiEmbed & Cinema HD have 95%+ coverage for full movie streams.
+    // International films: VidSrc (with synced Sub Indo via CC) is top priority.
+    const list: ServerOption[] = isIndo
+      ? [
+          {
+            id: 'multiembed',
+            name: 'Server 1 · MultiEmbed HD (Film Indo)',
+            badge: 'FILM INDO HD',
+            kind: 'embed',
+            url: multiEmbedUrl
+          },
+          {
+            id: 'nontongo-indo',
+            name: 'Server 2 · Cinema HD (Clean)',
+            badge: 'CINEMA HD',
+            kind: 'embed',
+            url: `${cleanBase}&srv=0`
+          },
+          {
+            id: '2embed',
+            name: 'Server 3 · 2Embed HD',
+            badge: 'FAST STREAM',
+            kind: 'embed',
+            url: isSeries
+              ? `https://www.2embed.cc/embedtv/${imdbId}&s=${seasonNumber}&e=${episodeNumber}`
+              : `https://www.2embed.cc/embed/${imdbId}`
+          },
+          {
+            id: 'vidsrc-vip',
+            name: 'Server 4 · VidSrc VIP',
+            badge: 'VIDSRC',
+            kind: 'embed',
+            url: vidsrcUrl
+          },
+          {
+            id: 'nontongo-cloud',
+            name: 'Server 5 · Cloud Stream',
+            badge: 'CLOUD STREAM',
+            kind: 'embed',
+            url: `${cleanBase}&srv=1`
+          },
+          {
+            id: 'smashystream',
+            name: 'Server 6 · SmashyStream',
+            badge: 'BACKUP',
+            kind: 'embed',
+            url: isSeries
+              ? `https://smashystream.xyz/playere.php?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
+              : `https://smashystream.xyz/playere.php?imdb=${imdbId}`
+          },
+          {
+            id: 'autoembed',
+            name: 'Server 7 · AutoEmbed',
+            badge: 'AUTOEMBED',
+            kind: 'embed',
+            url: isSeries
+              ? `https://player.autoembed.cc/embed/tv/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}/${seasonNumber}/${episodeNumber}`
+              : `https://player.autoembed.cc/embed/movie/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}`
+          },
+          {
+            id: 'vidsrc-sh',
+            name: 'Server 8 · VidSrc Backup',
+            badge: 'BACKUP VIP',
+            kind: 'embed',
+            url: isSeries
+              ? `https://vidsrc.sh/embed/tv?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
+              : `https://vidsrc.sh/embed/movie?imdb=${imdbId}`
+          }
+        ]
+      : [
+          {
+            id: 'vidsrc-vip',
+            name: 'Server 1 · VidSrc (Sub Indo Sinkron)',
+            badge: 'SUB INDO SINKRON',
+            kind: 'embed',
+            url: vidsrcUrl
+          },
+          {
+            id: 'multiembed',
+            name: 'Server 2 · MultiEmbed HD (Pilihan CC)',
+            badge: 'CC PILIHAN',
+            kind: 'embed',
+            url: multiEmbedUrl
+          },
+          {
+            id: '2embed',
+            name: 'Server 3 · 2Embed HD (Fast Stream)',
+            badge: 'SUB INDO HUD',
+            kind: 'embed',
+            url: isSeries
+              ? `https://www.2embed.cc/embedtv/${imdbId}&s=${seasonNumber}&e=${episodeNumber}`
+              : `https://www.2embed.cc/embed/${imdbId}`
+          },
+          {
+            id: 'nontongo-indo',
+            name: 'Server 4 · Cinema HD (Sub Indo Otomatis)',
+            badge: 'SUB INDO OTOMATIS',
+            kind: 'embed',
+            url: `${cleanBase}&srv=0`
+          },
+          {
+            id: 'nontongo-cloud',
+            name: 'Server 5 · Cloud Stream (Sub Indo Otomatis)',
+            badge: 'SUB INDO OTOMATIS',
+            kind: 'embed',
+            url: `${cleanBase}&srv=1`
+          },
+          {
+            id: 'smashystream',
+            name: 'Server 6 · SmashyStream (Backup)',
+            badge: 'SUB INDO HUD',
+            kind: 'embed',
+            url: isSeries
+              ? `https://smashystream.xyz/playere.php?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
+              : `https://smashystream.xyz/playere.php?imdb=${imdbId}`
+          },
+          {
+            id: 'autoembed',
+            name: 'Server 7 · AutoEmbed (CC Sub Indo)',
+            badge: 'CC SUB INDO',
+            kind: 'embed',
+            url: isSeries
+              ? `https://player.autoembed.cc/embed/tv/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}/${seasonNumber}/${episodeNumber}`
+              : `https://player.autoembed.cc/embed/movie/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}`
+          },
+          {
+            id: 'vidsrc-sh',
+            name: 'Server 8 · VidSrc Backup (CC Sub Indo)',
+            badge: 'CC SUB INDO',
+            kind: 'embed',
+            url: isSeries
+              ? `https://vidsrc.sh/embed/tv?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
+              : `https://vidsrc.sh/embed/movie?imdb=${imdbId}`
+          }
+        ];
+
+    return list;
+  }, [isSeries, imdbId, resolvedTmdbId, seasonNumber, episodeNumber, item.slug, isIndo]);
+
+  const [activeServerId, setActiveServerId] = useState<string>(isIndo ? 'multiembed' : 'vidsrc-vip');
+
+  useEffect(() => {
+    if (!userPickedServer.current) {
+      setActiveServerId(isIndonesian(item) ? 'multiembed' : 'vidsrc-vip');
+    }
+  }, [item.slug]);
   // Servers whose own player already renders a synced Indonesian subtitle (no external HUD needed).
   const NATIVE_SUB_SERVERS = ['nontongo-indo', 'vidsrc-vip'];
   const [hudOverride, setHudOverride] = useState(false);
