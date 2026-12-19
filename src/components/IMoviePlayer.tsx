@@ -143,6 +143,29 @@ export default function IMoviePlayer({
 
   const isIndo = isIndonesian(item);
 
+  const [probeStatus, setProbeStatus] = useState<'idle' | 'scanning' | 'done'>('idle');
+  const [probeMap, setProbeMap] = useState<
+    Record<
+      string,
+      {
+        status: 'verified' | 'reachable' | 'unavailable' | 'offline';
+        latencyMs: number;
+        score: number;
+        detail: string;
+      }
+    >
+  >({});
+  const [rankedServerIds, setRankedServerIds] = useState<string[]>([]);
+  const [multiembedIdMode, setMultiembedIdMode] = useState<'imdb' | 'tmdb'>(
+    item.tmdbId && item.tmdbId > 0 ? 'tmdb' : 'imdb'
+  );
+  const [failedServerIds, setFailedServerIds] = useState<string[]>([]);
+  const failedServerIdsRef = useRef<Set<string>>(new Set());
+  const [confirmedServerId, setConfirmedServerId] = useState<string | null>(null);
+  const confirmedServerIdRef = useRef<string | null>(null);
+  const [autoModeActive, setAutoModeActive] = useState<boolean>(true);
+  const [probeTick, setProbeTick] = useState<number>(0);
+
   const servers: ServerOption[] = useMemo(() => {
     const mediaType = isSeries ? 'tv' : 'movie';
     const cleanTitle = `${item.title} (${item.year})`;
@@ -162,8 +185,13 @@ export default function IMoviePlayer({
       ? `&sub_url=${encodeURIComponent(absSubIndoUrl)}&sub_label=${encodeURIComponent('Bahasa Indonesia')}`
       : '';
 
-    const multiVideoId = resolvedTmdbId > 0 ? String(resolvedTmdbId) : primaryEmbedId;
-    const multiTmdbFlag = resolvedTmdbId > 0 ? 1 : 0;
+    const useImdbForMulti = multiembedIdMode === 'imdb' && Boolean(imdbId);
+    const multiVideoId = useImdbForMulti
+      ? imdbId
+      : resolvedTmdbId > 0
+      ? String(resolvedTmdbId)
+      : primaryEmbedId;
+    const multiTmdbFlag = !useImdbForMulti && resolvedTmdbId > 0 ? 1 : 0;
     const multiEmbedUrl = isSeries
       ? `https://multiembed.mov/?video_id=${encodeURIComponent(multiVideoId)}&tmdb=${multiTmdbFlag}&s=${seasonNumber}&e=${episodeNumber}${subEmbedQuery}`
       : `https://multiembed.mov/?video_id=${encodeURIComponent(multiVideoId)}&tmdb=${multiTmdbFlag}${subEmbedQuery}`;
@@ -311,15 +339,26 @@ export default function IMoviePlayer({
         ];
 
     return list;
-  }, [isSeries, imdbId, tmdbQueryVal, primaryEmbedId, resolvedTmdbId, seasonNumber, episodeNumber, item.slug, item.title, item.year, item.backdrop, item.poster, isIndo, externalOrigin]);
+  }, [isSeries, imdbId, tmdbQueryVal, primaryEmbedId, resolvedTmdbId, multiembedIdMode, seasonNumber, episodeNumber, item.slug, item.title, item.year, item.backdrop, item.poster, isIndo, externalOrigin]);
 
   const [activeServerId, setActiveServerId] = useState<string>(isIndo ? 'multiembed' : 'vidsrc-vip');
+  const activeServerIdRef = useRef<string>(activeServerId);
+  useEffect(() => {
+    activeServerIdRef.current = activeServerId;
+  }, [activeServerId]);
+  useEffect(() => {
+    confirmedServerIdRef.current = confirmedServerId;
+  }, [confirmedServerId]);
 
   useEffect(() => {
+    failedServerIdsRef.current = new Set();
+    setFailedServerIds([]);
+    setConfirmedServerId(null);
+    confirmedServerIdRef.current = null;
     if (!userPickedServer.current) {
       setActiveServerId(isIndonesian(item) ? 'multiembed' : 'vidsrc-vip');
     }
-  }, [item.slug]);
+  }, [item.slug, seasonNumber, episodeNumber]);
   // Servers whose own player already renders our injected sub_url or native Indonesian subtitle.
   const NATIVE_SUB_SERVERS = ['nontongo-indo', 'nontongo-cloud', 'vidsrc-vip'];
   const [hudOverride, setHudOverride] = useState(false);
@@ -634,15 +673,165 @@ export default function IMoviePlayer({
     }
   };
 
+  const markServerFailed = (serverId: string) => {
+    if (!failedServerIdsRef.current.has(serverId)) {
+      const nextSet = new Set(failedServerIdsRef.current);
+      nextSet.add(serverId);
+      failedServerIdsRef.current = nextSet;
+      setFailedServerIds(Array.from(nextSet));
+    }
+  };
+
+  const pickBestAvailableServer = (
+    excludeSet: Set<string>,
+    orderOverride?: string[],
+    mapOverride?: typeof probeMap
+  ): ServerOption | null => {
+    const pMap = mapOverride || probeMap;
+    const candidateIds =
+      orderOverride && orderOverride.length > 0
+        ? orderOverride
+        : rankedServerIds.length > 0
+        ? rankedServerIds
+        : servers.map((s) => s.id);
+
+    for (const id of candidateIds) {
+      if (excludeSet.has(id)) continue;
+      const st = pMap[id]?.status;
+      if (st === 'unavailable' || st === 'offline') continue;
+      const found = servers.find((s) => s.id === id);
+      if (found) return found;
+    }
+
+    for (const id of candidateIds) {
+      if (excludeSet.has(id)) continue;
+      if (pMap[id]?.status === 'offline') continue;
+      const found = servers.find((s) => s.id === id);
+      if (found) return found;
+    }
+
+    return null;
+  };
+
+  const advanceToNextBestServer = (reason: string) => {
+    const currentId = activeServerIdRef.current;
+    markServerFailed(currentId);
+    const nextSrv = pickBestAvailableServer(failedServerIdsRef.current);
+    if (nextSrv && nextSrv.id !== currentId) {
+      setConfirmedServerId(null);
+      confirmedServerIdRef.current = null;
+      setActiveServerId(nextSrv.id);
+      setPlayerStatus('loading');
+      setPlayerError('');
+      showToast(`${reason}. Dialihkan otomatis ke ${nextSrv.name}`);
+      return true;
+    }
+    return false;
+  };
+
+  // Probe all configured servers in parallel and auto-select the best verified server for this title.
+  useEffect(() => {
+    if (!imdbId && !tmdbQueryVal && !rawImdb) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    setProbeStatus('scanning');
+
+    const mediaType = isSeries ? 'tv' : 'movie';
+    const probeUrl = `/api/server-probe?imdb=${encodeURIComponent(
+      imdbId || rawImdb
+    )}&tmdb=${encodeURIComponent(
+      tmdbQueryVal
+    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&indo=${isIndo ? '1' : '0'}${
+      probeTick > 0 ? '&fresh=1' : ''
+    }`;
+
+    const fetchWithRetry = async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt > 0) {
+          await new Promise((res) => setTimeout(res, 800));
+        }
+        try {
+          const r = await fetch(probeUrl, { signal: controller.signal });
+          if (r.ok) return await r.json();
+        } catch {}
+      }
+      return null;
+    };
+
+    fetchWithRetry()
+      .then((data: any) => {
+        if (cancelled || !data || !data.servers) {
+          if (!cancelled) setProbeStatus('done');
+          return;
+        }
+        const nextMap = data.servers;
+        const nextRanked: string[] = Array.isArray(data.rankedServerIds)
+          ? data.rankedServerIds
+          : [];
+        setProbeMap(nextMap);
+        setRankedServerIds(nextRanked);
+        if (data.multiembedIdMode === 'imdb' || data.multiembedIdMode === 'tmdb') {
+          setMultiembedIdMode(data.multiembedIdMode);
+        }
+        setProbeStatus('done');
+
+        if (userPickedServer.current) return;
+
+        const curId = activeServerIdRef.current;
+        const curConfirmed = confirmedServerIdRef.current === curId;
+        if (isPlaying && curConfirmed && !failedServerIdsRef.current.has(curId)) {
+          return;
+        }
+
+        const bestSrv = pickBestAvailableServer(
+          failedServerIdsRef.current,
+          nextRanked,
+          nextMap
+        );
+        if (!bestSrv) return;
+
+        const curEntry = nextMap[curId];
+        const bestEntry = nextMap[bestSrv.id];
+        const curFailedOrDead =
+          failedServerIdsRef.current.has(curId) ||
+          curEntry?.status === 'unavailable' ||
+          curEntry?.status === 'offline';
+        const shouldSwitch =
+          bestSrv.id !== curId &&
+          (probeTick > 0 ||
+            !isPlaying ||
+            curFailedOrDead ||
+            (bestEntry?.status === 'verified' && curEntry?.status !== 'verified' && !curConfirmed));
+
+        if (shouldSwitch) {
+          setActiveServerId(bestSrv.id);
+          if (isPlaying) {
+            showToast(`Server terbaik dipilih otomatis: ${bestSrv.name}`);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setProbeStatus('done');
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [imdbId, rawImdb, tmdbQueryVal, isSeries, seasonNumber, episodeNumber, isIndo, probeTick]);
+
   const markPlayerLoading = () => {
     clearPlayerStatusTimer();
     setPlayerStatus('loading');
     setPlayerError('');
     playerStatusTimerRef.current = setTimeout(() => {
+      playerStatusTimerRef.current = null;
+      if (!userPickedServer.current && advanceToNextBestServer('Server lambat merespons')) {
+        return;
+      }
       setPlayerStatus('error');
       setPlayerError('Server belum merespons setelah beberapa detik.');
-      playerStatusTimerRef.current = null;
-    }, 12000);
+    }, 10000);
   };
 
   const markPlayerReady = () => {
@@ -653,6 +842,9 @@ export default function IMoviePlayer({
 
   const markPlayerError = (message = 'Server tidak dapat memuat video.') => {
     clearPlayerStatusTimer();
+    if (!userPickedServer.current && advanceToNextBestServer('Server gagal memuat video')) {
+      return;
+    }
     setPlayerStatus('error');
     setPlayerError(message);
   };
@@ -671,16 +863,25 @@ export default function IMoviePlayer({
     return clearPlayerStatusTimer;
   }, [isPlaying, activeServerId, playerAttempt]);
 
-  // Listen for playback sync (PLAYER_EVENT) and fallback signals from embed iframes.
-  const autoSwitchTriedRef = useRef(false);
+  // Listen for playback sync (PLAYER_EVENT), readiness (PLAYER_TITLE / TV_INFO), and missing-media failover signals.
   useEffect(() => {
     if (!isPlaying) {
-      autoSwitchTriedRef.current = false;
       return;
     }
     const handleMessage = (ev: MessageEvent) => {
       const d = ev?.data;
-      if (d && d.type === 'PLAYER_EVENT' && d.data) {
+      if (!d || typeof d !== 'object') return;
+
+      if (d.type === 'PLAYER_TITLE' || d.type === 'TV_INFO') {
+        setConfirmedServerId(activeServerIdRef.current);
+        confirmedServerIdRef.current = activeServerIdRef.current;
+        markPlayerReady();
+        return;
+      }
+
+      if (d.type === 'PLAYER_EVENT' && d.data) {
+        setConfirmedServerId(activeServerIdRef.current);
+        confirmedServerIdRef.current = activeServerIdRef.current;
         const evName = d.data.event;
         if (typeof d.data.currentTime === 'number' && isFinite(d.data.currentTime)) {
           setHudElapsed(d.data.currentTime);
@@ -692,20 +893,23 @@ export default function IMoviePlayer({
         }
         return;
       }
-      if (d && d.type === 'IMOVIE_NO_SOURCE' && !userPickedServer.current && !autoSwitchTriedRef.current) {
-        autoSwitchTriedRef.current = true;
-        setActiveServerId((cur) => {
-          const currentIndex = servers.findIndex((s) => s.id === cur);
-          const next = servers[(currentIndex + 1) % servers.length];
-          showToast(`Server kosong: beralih ke ${next.name}`);
-          return next.id;
-        });
-        markPlayerLoading();
+
+      if (d.type === 'MEDIA_NOT_FOUND' || d.type === 'IMOVIE_NO_SOURCE') {
+        if (!userPickedServer.current) {
+          const switched = advanceToNextBestServer('Film belum tersedia di server ini');
+          if (!switched) {
+            setPlayerStatus('error');
+            setPlayerError('Judul ini belum tersedia di server aktif. Silakan coba server cadangan lain.');
+          }
+        } else {
+          markServerFailed(activeServerIdRef.current);
+          showToast('Judul tidak ditemukan di server ini. Klik Auto untuk mencari server terbaik.');
+        }
       }
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [isPlaying, servers, showToast]);
+  }, [isPlaying, servers, rankedServerIds, probeMap, showToast]);
 
   // Auto-start the HUD subtitle timer when the viewer clicks Play inside a cross-origin embed iframe.
   useEffect(() => {
@@ -1042,15 +1246,20 @@ export default function IMoviePlayer({
                       ? 'bg-emerald-400'
                       : playerStatus === 'error'
                         ? 'bg-red-400'
-                        : 'bg-amber-300 animate-pulse'
+                        : 'bg-amber-300'
                   }`}
                 />
                 <span>
-                  {playerStatus === 'ready'
-                    ? `${activeServer.name} terhubung`
-                    : playerStatus === 'error'
-                      ? 'Gagal memuat server'
-                      : `Menghubungkan ke ${activeServer.name}`}
+                  {probeStatus === 'scanning' && playerStatus === 'loading'
+                    ? `Mencari server terbaik (${activeServer.name})...`
+                    : playerStatus === 'ready'
+                      ? confirmedServerId === activeServer.id ||
+                        probeMap[activeServer.id]?.status === 'verified'
+                        ? `${activeServer.name} · Film terverifikasi siap`
+                        : `${activeServer.name} terhubung`
+                      : playerStatus === 'error'
+                        ? 'Gagal memuat server'
+                        : `Menghubungkan ke ${activeServer.name}`}
                 </span>
               </div>
             </div>
@@ -1130,31 +1339,83 @@ export default function IMoviePlayer({
               </span>
             </button>
 
+            {/* Auto Best Server Selector Button */}
+            <button
+              type="button"
+              title="Pindai dan pilih otomatis server terbaik yang menyediakan film ini"
+              aria-label="Pilih otomatis server terbaik"
+              data-testid="auto-best-server-btn"
+              onClick={() => {
+                userPickedServer.current = false;
+                setAutoModeActive(true);
+                failedServerIdsRef.current = new Set();
+                setFailedServerIds([]);
+                const immediateBest = pickBestAvailableServer(new Set());
+                if (immediateBest && immediateBest.id !== activeServer?.id) {
+                  setConfirmedServerId(null);
+                  confirmedServerIdRef.current = null;
+                  setActiveServerId(immediateBest.id);
+                  markPlayerLoading();
+                  showToast(`Server terbaik aktif: ${immediateBest.name}`);
+                } else {
+                  showToast('Memindai server terbaik yang menyediakan film ini...');
+                }
+                setProbeTick((n) => n + 1);
+              }}
+              className={`cx-sort-pill ${autoModeActive ? 'cx-sort-pill--active' : ''}`}
+              style={{ minHeight: '32px', padding: '0 11px', gap: '5px' }}
+            >
+              <span>{probeStatus === 'scanning' ? 'Mencari...' : 'Auto Terbaik'}</span>
+            </button>
+
             {servers.map((srv, i) => {
               const active = srv.id === activeServer?.id;
+              const pInfo = probeMap[srv.id];
+              const isFailed =
+                failedServerIds.includes(srv.id) ||
+                pInfo?.status === 'unavailable' ||
+                pInfo?.status === 'offline';
+              const isVerified =
+                !isFailed &&
+                (confirmedServerId === srv.id || pInfo?.status === 'verified');
+              const statusHint = isFailed
+                ? pInfo?.detail || 'Tidak tersedia untuk judul ini'
+                : pInfo?.detail
+                  ? `${pInfo.detail} (${pInfo.latencyMs}ms)`
+                  : 'Siap dipilih';
               return (
                 <button
                   key={srv.id}
                   type="button"
-                  title={srv.name}
-                  aria-label={`Pilih ${srv.name}`}
+                  title={`${srv.name} · ${statusHint}`}
+                  aria-label={`Pilih ${srv.name} (${statusHint})`}
                   data-testid={`server-btn-${srv.id}`}
                   onClick={() => {
                     userPickedServer.current = true;
+                    setAutoModeActive(false);
+                    setConfirmedServerId(null);
+                    confirmedServerIdRef.current = null;
                     setActiveServerId(srv.id);
                     markPlayerLoading();
                     const toastText =
                       srv.id === 'vidsrc-vip'
-                        ? `${srv.name} · Sub Indonesia dipilih otomatis di player`
+                        ? `${srv.name} · Sub Indonesia aktif otomatis di player`
                         : srv.id === 'nontongo-indo' || srv.id === 'nontongo-cloud'
                         ? `${srv.name} · Sub Indo Otomatis Aktif`
-                        : srv.id === 'vidsrc-sh' || srv.id === 'autoembed'
-                        ? `${srv.name} · Cek CC Player / Sub Indo HUD`
-                        : `${srv.name} · Tekan Putar Sub Indo`;
+                        : srv.id === 'vidsrc-sh' || srv.id === 'multiembed'
+                        ? `${srv.name} · Sub Indonesia disuntik ke player`
+                        : `${srv.name} · Layar Sub Indo HUD siap`;
                     showToast(toastText);
                   }}
                   className={`cx-sort-pill ${active ? 'cx-sort-pill--active' : ''}`}
-                  style={{ minHeight: '32px', minWidth: '32px', padding: '0 10px' }}
+                  style={{
+                    minHeight: '32px',
+                    minWidth: '32px',
+                    padding: '0 10px',
+                    opacity: !active && isFailed ? 0.45 : 1,
+                    borderColor:
+                      !active && isVerified ? 'rgba(52, 211, 153, 0.5)' : undefined
+                  }}
                 >
                   {i + 1}
                 </button>
@@ -1651,15 +1912,18 @@ export default function IMoviePlayer({
                           <button
                             type="button"
                             onClick={() => {
-                              const currentIndex = servers.findIndex((srv) => srv.id === activeServer.id);
-                              const nextServer = servers[(currentIndex + 1) % servers.length];
-                              userPickedServer.current = true;
-                              setActiveServerId(nextServer.id);
-                              retryPlayer();
+                              userPickedServer.current = false;
+                              setAutoModeActive(true);
+                              if (!advanceToNextBestServer('Mencari server berikutnya')) {
+                                failedServerIdsRef.current = new Set();
+                                setFailedServerIds([]);
+                                setProbeTick((n) => n + 1);
+                                retryPlayer();
+                              }
                             }}
                             className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15"
                           >
-                            Coba Server Berikutnya
+                            Cari Server Terbaik Lain
                           </button>
                         </div>
                       </>
@@ -1905,15 +2169,18 @@ export default function IMoviePlayer({
                           <button
                             type="button"
                             onClick={() => {
-                              const currentIndex = servers.findIndex((srv) => srv.id === activeServer.id);
-                              const nextServer = servers[(currentIndex + 1) % servers.length];
-                              userPickedServer.current = true;
-                              setActiveServerId(nextServer.id);
-                              retryPlayer();
+                              userPickedServer.current = false;
+                              setAutoModeActive(true);
+                              if (!advanceToNextBestServer('Mencari server berikutnya')) {
+                                failedServerIdsRef.current = new Set();
+                                setFailedServerIds([]);
+                                setProbeTick((n) => n + 1);
+                                retryPlayer();
+                              }
                             }}
                             className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15"
                           >
-                            Coba Server Berikutnya
+                            Cari Server Terbaik Lain
                           </button>
                         </div>
                       </>
@@ -2123,20 +2390,27 @@ export default function IMoviePlayer({
             <button
               type="button"
               onClick={() => {
-                const currentIndex = servers.findIndex((srv) => srv.id === activeServer.id);
-                const nextServer = servers[(currentIndex + 1) % servers.length];
+                const nextExclusion = new Set(failedServerIdsRef.current);
+                nextExclusion.add(activeServer.id);
+                const bestNext = pickBestAvailableServer(nextExclusion);
+                const nextServer =
+                  bestNext ||
+                  servers[(servers.findIndex((srv) => srv.id === activeServer.id) + 1) % servers.length];
                 userPickedServer.current = true;
+                setAutoModeActive(false);
+                setConfirmedServerId(null);
+                confirmedServerIdRef.current = null;
                 setActiveServerId(nextServer.id);
                 retryPlayer();
-                showToast(`Beralih ke ${nextServer.name}`);
+                showToast(`Beralih ke server tersedia berikutnya: ${nextServer.name}`);
               }}
               className="cx-sort-pill cx-sort-pill--active"
               style={{ minHeight: '30px', padding: '0 12px' }}
             >
-              <span>Ganti Server</span>
+              <span>Server Terbaik Berikutnya</span>
             </button>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
               Aktif: {activeServer.name}
             </span>
           </div>
