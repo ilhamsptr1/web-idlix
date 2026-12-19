@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { CatalogItem } from '@/lib/store';
@@ -20,7 +20,9 @@ interface TMDBReview {
   source: string;
 }
 
-interface CastPhotoMap { [name: string]: string | null }
+interface CastPhotoMap {
+  [name: string]: string | null;
+}
 
 export default function MediaDetailView({
   item,
@@ -40,12 +42,8 @@ export default function MediaDetailView({
   const {
     watchlist,
     favourites,
-    downloadedSlugs,
-    watchedSlugs,
     toggleWatchlist,
     toggleFavourite,
-    toggleDownload,
-    toggleWatched,
     openTrailer,
     createWatchParty,
     comments,
@@ -73,7 +71,14 @@ export default function MediaDetailView({
     }
     return 1;
   });
+
   const [isPlaying, setIsPlaying] = useState<boolean>(autoPlayParam);
+  const [expandOverview, setExpandOverview] = useState<boolean>(false);
+  const [episodeQuery, setEpisodeQuery] = useState<string>('');
+  const [episodeAscending, setEpisodeAscending] = useState<boolean>(true);
+  const [episodeCompactView, setEpisodeCompactView] = useState<boolean>(false);
+
+  const castTrackRef = useRef<HTMLDivElement | null>(null);
 
   const seasonsList = useMemo(() => {
     if (item.seasons && item.seasons.length > 0) return item.seasons;
@@ -88,7 +93,7 @@ export default function MediaDetailView({
             seasonNumber: 1,
             episodeNumber: idx + 1,
             title: `Episode ${idx + 1}`,
-            overview: `Episode ${idx + 1} serial TV ${item.title}. Nonton full episode kualitas HD dengan subtitle Bahasa Indonesia.`,
+            overview: `Episode ${idx + 1} serial ${item.title} dengan kualitas HD dan subtitle Bahasa Indonesia.`,
             stillPath: item.backdrop || item.poster,
             runtime: 45,
             airDate: `${item.year || 2024}-01-01`
@@ -102,7 +107,6 @@ export default function MediaDetailView({
   const currentSeasonObj =
     seasonsList.find((s) => s.seasonNumber === selectedSeason) || seasonsList[0];
 
-  // Auto-resume last watched episode if user opened series without ?s= and ?e=
   useEffect(() => {
     if (item.type !== 'series') return;
     const urlParams = new URLSearchParams(window.location.search);
@@ -128,26 +132,57 @@ export default function MediaDetailView({
       url.searchParams.set('e', String(episodeNum));
       url.searchParams.set('play', '1');
       window.history.replaceState({}, '', url.toString());
-    } catch {}
+    } catch {
+      // Ignore history replace errors
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(`Memutar Season ${seasonNum} Episode ${episodeNum}`);
   };
+
+  const handleStartPlay = () => {
+    setIsPlaying(true);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('play', '1');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleClosePlay = () => {
+    setIsPlaying(false);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('play');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(item.type === 'series' ? '/series' : '/movie');
+    }
+  };
+
   const [commentText, setCommentText] = useState('');
-  const [commentRating, setCommentRating] = useState(10);
+  const [commentRating, setCommentRating] = useState(9);
+  const [commentError, setCommentError] = useState<string | null>(null);
   const [tmdbReviews, setTmdbReviews] = useState<TMDBReview[]>([]);
-  const [tmdbReviewsLoading, setTmdbReviewsLoading] = useState(true);
+  const [tmdbReviewsLoading, setTmdbReviewsLoading] = useState(Boolean(item.imdbId));
+  const [tmdbReviewsError, setTmdbReviewsError] = useState<string | null>(null);
   const [realRtRating, setRealRtRating] = useState<string | null>(null);
 
-  // Dynamic Cast and Director with real TMDB / IMDb headshots
-  const [dynamicCast, setDynamicCast] = useState<Array<{ id?: string | number; name: string; character: string; profileUrl: string | null }>>([]);
+  const [dynamicCast, setDynamicCast] = useState<
+    Array<{ id?: string | number; name: string; character: string; profileUrl: string | null }>
+  >([]);
   const [directorPhoto, setDirectorPhoto] = useState<string | null>(null);
   const [castPhotos, setCastPhotos] = useState<CastPhotoMap>({});
-
-  const scrollRow = (rowId: string, dir: 'left' | 'right') => {
-    const el = document.getElementById(rowId);
-    if (!el) return;
-    el.scrollBy({ left: dir === 'left' ? -780 : 780, behavior: 'smooth' });
-  };
 
   useEffect(() => {
     const imdb = item.imdbId || '';
@@ -156,7 +191,7 @@ export default function MediaDetailView({
     const title = item.title || '';
 
     fetch(
-      `/api/cast-photos?imdb=${encodeURIComponent(imdb)}&tmdb=${encodeURIComponent(tmdb)}&type=${encodeURIComponent(type)}&title=${encodeURIComponent(title)}`
+      `/api/cast-photos?imdb=${encodeURIComponent(imdb)}&tmdb=${encodeURIComponent(String(tmdb))}&type=${encodeURIComponent(type)}&title=${encodeURIComponent(title)}`
     )
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -179,27 +214,37 @@ export default function MediaDetailView({
     }
   }, [autoPlayParam]);
 
-  // Fetch real TMDB reviews
-  useEffect(() => {
-    if (!item.imdbId) return;
+  const loadReviews = () => {
+    if (!item.imdbId) {
+      setTmdbReviewsLoading(false);
+      return;
+    }
     const t = item.type === 'series' ? 'tv' : 'movie';
     setTmdbReviewsLoading(true);
+    setTmdbReviewsError(null);
     fetch(
       `/api/reviews?imdb=${encodeURIComponent(item.imdbId)}&type=${t}&tmdb=${item.tmdbId || ''}`
     )
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error('Gagal memuat ulasan');
+        return r.json();
+      })
       .then((data) => {
-        if (data?.reviews?.length) setTmdbReviews(data.reviews);
+        if (Array.isArray(data?.reviews)) setTmdbReviews(data.reviews);
         if (data?.rtRating) setRealRtRating(data.rtRating);
       })
-      .catch(() => {})
+      .catch(() => {
+        setTmdbReviewsError('Tidak dapat mengambil ulasan eksternal saat ini.');
+      })
       .finally(() => setTmdbReviewsLoading(false));
+  };
+
+  useEffect(() => {
+    loadReviews();
   }, [item.imdbId, item.type, item.tmdbId]);
 
   const inWatchlist = watchlist.includes(item.slug);
   const inFavourites = favourites.includes(item.slug);
-  const isDownloaded = downloadedSlugs.includes(item.slug);
-  const isWatched = watchedSlugs.includes(item.slug);
 
   const cleanOverview = useMemo(() => {
     return (item.overview || '')
@@ -208,21 +253,43 @@ export default function MediaDetailView({
       .trim();
   }, [item.overview]);
 
+  const filteredEpisodes = useMemo(() => {
+    const raw = currentSeasonObj?.episodes || [];
+    const q = episodeQuery.trim().toLowerCase();
+    const matched = q
+      ? raw.filter(
+          (ep) =>
+            ep.title.toLowerCase().includes(q) ||
+            String(ep.episodeNumber).includes(q) ||
+            (ep.overview || '').toLowerCase().includes(q)
+        )
+      : [...raw];
+    if (!episodeAscending) {
+      return [...matched].reverse();
+    }
+    return matched;
+  }, [currentSeasonObj, episodeQuery, episodeAscending]);
+
   const itemComments = comments.filter(
     (c) => c.targetSlug === item.slug || c.targetSlug === 'all'
   );
 
   const handleSubmitComment = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commentText.trim()) return;
+    if (!commentText.trim()) {
+      setCommentError('Tuliskan ulasan singkat terlebih dahulu sebelum mengirim.');
+      return;
+    }
+    setCommentError(null);
     addComment(item.slug, commentText.trim(), commentRating);
     setCommentText('');
+    showToast('Ulasan Anda berhasil dikirim');
   };
 
   const handleStartWatchParty = () => {
     const room = createWatchParty(
       item,
-      `SharePlay: ${item.title}`,
+      `Watch Party: ${item.title}`,
       true,
       selectedSeason,
       selectedEpisode
@@ -234,19 +301,58 @@ export default function MediaDetailView({
     if (typeof window !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(window.location.href).catch(() => {});
     }
-    showToast('Link copied to clipboard!');
+    showToast('Tautan halaman disalin ke clipboard');
   };
 
+  const scrollCast = (dir: 'left' | 'right') => {
+    if (!castTrackRef.current) return;
+    castTrackRef.current.scrollBy({
+      left: dir === 'left' ? -520 : 520,
+      behavior: 'smooth'
+    });
+  };
+
+  const castEntries = useMemo(() => {
+    const list: Array<{ key: string; name: string; role: string; photo: string | null }> = [];
+    const rawCast = dynamicCast.length > 0 ? dynamicCast : item.cast || [];
+    rawCast.forEach((actor: any, idx: number) => {
+      const name = typeof actor === 'string' ? actor : actor?.name || 'Pemeran';
+      const role = typeof actor === 'string' ? 'Cast' : actor?.character || 'Cast';
+      const photo =
+        actor?.profileUrl ||
+        castPhotos[name] ||
+        (typeof actor === 'string' ? null : actor?.profilePath || null);
+      list.push({
+        key: `${name}-${idx}`,
+        name,
+        role,
+        photo
+      });
+    });
+    if (item.director) {
+      list.push({
+        key: `director-${item.director}`,
+        name: item.director,
+        role: 'Director',
+        photo: directorPhoto
+      });
+    }
+    return list;
+  }, [dynamicCast, item.cast, item.director, castPhotos, directorPhoto]);
+
+  const durationText =
+    item.type === 'series'
+      ? `${seasonsList.length || 1} ${seasonsList.length === 1 ? 'Season' : 'Seasons'}`
+      : `${Math.floor((item.runtime || 115) / 60)}h ${(item.runtime || 115) % 60}m`;
+
   return (
-    <div className="min-h-svh bg-black text-white">
-      {/* ====================================================================
-          CanonicalBannerView.xaml + CanonicalPanelView.xaml OR Active Player
-          ==================================================================== */}
+    <div className="min-h-svh" style={{ backgroundColor: 'var(--cx-bg)', color: 'var(--cx-text)' }}>
+      {/* Pre-warms streams & subtitles when !isPlaying, renders full 8-server player when isPlaying */}
       <IMoviePlayer
         item={item}
         isPlaying={isPlaying}
-        onStartPlay={() => setIsPlaying(true)}
-        onClosePlay={() => setIsPlaying(false)}
+        onStartPlay={handleStartPlay}
+        onClosePlay={handleClosePlay}
         seasonNumber={selectedSeason}
         episodeNumber={selectedEpisode}
         onSelectEpisode={handleSelectEpisode}
@@ -254,98 +360,384 @@ export default function MediaDetailView({
         onShare={handleShare}
       />
 
-      {/* ====================================================================
-          Active Video Companion Bar (Only visible when video is actively playing)
-          ==================================================================== */}
-      {isPlaying && (
-        <div className="atv-chin-bar border-b border-white/15">
-          <div className="max-w-[1440px] w-full mx-auto px-6 lg:px-10 py-2.5 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center flex-wrap gap-2">
+      {/* Cinex Detail Stage + Overlapping Display Lockup (when !isPlaying) */}
+      {!isPlaying ? (
+        <>
+          <section className="cx-detail-stage" aria-label={`Poster latar ${item.title}`}>
+            <img
+              src={item.backdrop || item.poster}
+              alt={item.title}
+              width={1600}
+              height={900}
+              fetchPriority="high"
+              decoding="async"
+              className="cx-hero-bg cx-kenburns"
+            />
+            <div className="cx-hero-scrim-bottom" />
+            <div className="cx-hero-scrim-left" />
+
+            {/* Top Floating Back & Trailer Circle Controls */}
+            <div className="cx-detail-float-bar">
+              <div className="cx-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  aria-label="Kembali ke halaman sebelumnya"
+                  className="cx-float-circle"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openTrailer(item.title, item.trailerUrl)}
+                  aria-label={`Putar trailer resmi ${item.title}`}
+                  title="Putar Trailer"
+                  className="cx-float-circle"
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Center Frosted Circular Play Button */}
+            <div className="cx-center-play">
+              <button
+                type="button"
+                onClick={handleStartPlay}
+                aria-label={`Putar ${item.title} sekarang`}
+                className="cx-center-play-btn"
+              >
+                <svg
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  style={{ marginLeft: '3px' }}
+                >
+                  <path d="M6 4l15 8-15 8V4z" />
+                </svg>
+              </button>
+            </div>
+          </section>
+
+          {/* Overlapping Title, Metadata, Synopsis & Rectangular CTAs */}
+          <section className="cx-detail-overlap" aria-label={`Informasi utama ${item.title}`}>
+            <div className="cx-container">
+              <h1 className="cx-detail-title cx-text-shadow">{item.title}</h1>
+
+              <div className="cx-meta-row" style={{ marginTop: '16px' }}>
+                <span className="cx-rating-badge">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="#e11d2e" aria-hidden="true">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                  </svg>
+                  <span>{item.voteAverage || '7.8'}</span>
+                </span>
+                <span className="cx-dot-sep" aria-hidden="true">•</span>
+                <span>{item.year}</span>
+                <span className="cx-dot-sep" aria-hidden="true">•</span>
+                <span>{durationText}</span>
+                {item.country && (
+                  <>
+                    <span className="cx-dot-sep" aria-hidden="true">•</span>
+                    <span>{item.country}</span>
+                  </>
+                )}
+                {item.genres?.length > 0 && (
+                  <>
+                    <span className="cx-dot-sep" aria-hidden="true">•</span>
+                    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {item.genres.slice(0, 3).map((g, idx) => (
+                        <React.Fragment key={g}>
+                          {idx > 0 && <span className="cx-dot-sep">,</span>}
+                          <Link
+                            href={`/genre/${g.toLowerCase().replace(/\s+/g, '-')}`}
+                            style={{ color: '#f4f4f5', textDecoration: 'underline', textUnderlineOffset: '3px' }}
+                          >
+                            {g}
+                          </Link>
+                        </React.Fragment>
+                      ))}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {cleanOverview && (
+                <div style={{ marginTop: '16px', maxWidth: '720px' }}>
+                  <p
+                    style={{
+                      fontSize: '15px',
+                      lineHeight: 1.65,
+                      color: 'var(--cx-text-secondary)',
+                      ...(expandOverview
+                        ? {}
+                        : {
+                            display: '-webkit-box',
+                            WebkitLineClamp: 3,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden'
+                          })
+                    }}
+                  >
+                    {cleanOverview}
+                  </p>
+                  {cleanOverview.length > 190 && (
+                    <button
+                      type="button"
+                      onClick={() => setExpandOverview((v) => !v)}
+                      style={{
+                        marginTop: '8px',
+                        padding: '4px 0',
+                        background: 'transparent',
+                        border: 0,
+                        color: '#ffffff',
+                        fontSize: '12.5px',
+                        fontWeight: 700,
+                        letterSpacing: '0.08em',
+                        textTransform: 'uppercase'
+                      }}
+                    >
+                      {expandOverview ? 'Show Less' : 'Read More'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="cx-cta-row">
+                <button type="button" onClick={handleStartPlay} className="cx-btn-play">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M6 4l15 8-15 8V4z" />
+                  </svg>
+                  <span>
+                    {item.type === 'series'
+                      ? `Play S${selectedSeason}:E${selectedEpisode}`
+                      : 'Play'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleWatchlist(item.slug)}
+                  aria-pressed={inWatchlist}
+                  className="cx-btn-secondary"
+                  style={
+                    inWatchlist
+                      ? { borderColor: 'rgba(225, 29, 46, 0.7)', background: 'rgba(225, 29, 46, 0.16)' }
+                      : undefined
+                  }
+                >
+                  <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    {inWatchlist ? <path d="M20 6 9 17l-5-5" /> : <path d="M12 5v14M5 12h14" />}
+                  </svg>
+                  <span>{inWatchlist ? 'In My List' : 'My List'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openTrailer(item.title, item.trailerUrl)}
+                  className="cx-btn-secondary"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <path d="m10 9 5 3-5 3V9z" />
+                  </svg>
+                  <span>Trailer</span>
+                </button>
+
+                <button type="button" onClick={handleStartWatchParty} className="cx-btn-secondary">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  <span>Watch Party</span>
+                </button>
+
+                <button type="button" onClick={handleShare} className="cx-btn-secondary">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="18" cy="5" r="3" />
+                    <circle cx="6" cy="12" r="3" />
+                    <circle cx="18" cy="19" r="3" />
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  </svg>
+                  <span>Share</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </>
+      ) : (
+        /* Companion Summary Bar while Player is Open */
+        <section
+          aria-label="Aksi cepat pemutar"
+          style={{
+            backgroundColor: '#12111c',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            padding: '14px 0'
+          }}
+        >
+          <div
+            className="cx-container"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px'
+            }}
+          >
+            <div>
+              <h1 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#ffffff' }}>
+                {item.title}
+                {item.type === 'series' ? ` · Season ${selectedSeason} Episode ${selectedEpisode}` : ''}
+              </h1>
+              <p style={{ fontSize: '12px', color: 'var(--cx-text-muted)' }}>
+                {item.year} · {durationText} · {item.genres.slice(0, 3).join(', ')}
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => openTrailer(item.title, item.trailerUrl)}
-                className="atv-liquid-pill"
+                className="cx-sort-pill"
               >
-                <span>🎬 Trailer</span>
+                Trailer
               </button>
-
               <button
                 type="button"
                 onClick={() => toggleWatchlist(item.slug)}
-                className={`atv-liquid-pill ${inWatchlist ? 'atv-liquid-pill--active' : ''}`}
+                aria-pressed={inWatchlist}
+                className={`cx-sort-pill ${inWatchlist ? 'cx-sort-pill--active' : ''}`}
               >
-                <span>{inWatchlist ? '✓ Di Watchlist' : '+ Watchlist'}</span>
+                {inWatchlist ? 'In My List' : '+ My List'}
               </button>
-
-              <button
-                type="button"
-                onClick={() => toggleDownload(item.slug)}
-                className={`atv-liquid-pill ${isDownloaded ? 'atv-liquid-pill--active' : ''}`}
-              >
-                <span>{isDownloaded ? '↓ Tersimpan' : '↓ Unduh'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleWatched(item.slug)}
-                className={`atv-liquid-pill ${isWatched ? 'atv-liquid-pill--active' : ''}`}
-              >
-                <span>{isWatched ? '✓ Ditonton' : '○ Tandai Ditonton'}</span>
-              </button>
-
               <button
                 type="button"
                 onClick={() => toggleFavourite(item.slug)}
-                className={`atv-liquid-pill ${inFavourites ? 'atv-liquid-pill--active' : ''}`}
+                aria-pressed={inFavourites}
+                className={`cx-sort-pill ${inFavourites ? 'cx-sort-pill--active' : ''}`}
               >
-                <span>{inFavourites ? '♥ Favorit' : '♡ Favorit'}</span>
+                {inFavourites ? 'Favorited' : 'Favorite'}
               </button>
-
-              <button
-                type="button"
-                onClick={handleStartWatchParty}
-                className="atv-liquid-pill"
-              >
-                <span>👥 SharePlay</span>
+              <button type="button" onClick={handleStartWatchParty} className="cx-sort-pill">
+                Watch Party
               </button>
-
-              <button
-                type="button"
-                onClick={handleShare}
-                className="atv-liquid-pill"
-              >
-                <span>↗ Bagikan</span>
+              <button type="button" onClick={handleShare} className="cx-sort-pill">
+                Share
               </button>
-            </div>
-
-            <div className="flex items-center gap-2 text-xs text-white/60">
-              <img src="/imovie-logo.png" alt="IMovie" className="h-3.5 w-auto" />
-              {item.genres.map((g, idx) => (
-                <React.Fragment key={g}>
-                  {idx > 0 && <span>·</span>}
-                  <Link href={`/genre/${g.toLowerCase().replace(/\s+/g, '-')}`} className="text-white/90 hover:underline">
-                    {g}
-                  </Link>
-                </React.Fragment>
-              ))}
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* ====================================================================
-          MAIN CANONICAL DOCUMENT SECTIONS
-          ==================================================================== */}
-      <div className="max-w-[1440px] mx-auto px-6 lg:px-10 py-10 space-y-12">
-        {/* 1. EpisodeCollectionView.xaml + EpisodeLockupView.xaml (Season ComboBox + 16:9 Cards) */}
-        {item.type === 'series' && seasonsList && seasonsList.length > 0 && (
-          <section className="pb-10 border-b border-white/10">
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-              <div className="flex items-center gap-4">
-                {/* Authentic EpisodeCollectionView.xaml ComboHeader Dropdown */}
-                <div className="relative">
+      {/* Main Content Stack: Episodes, Cast, You may like, Specs & Reviews */}
+      <div
+        className="cx-container"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '48px',
+          paddingTop: '48px',
+          paddingBottom: '72px'
+        }}
+      >
+        {/* 1. Series Episodes Section matching cinex.watch/tv/:id */}
+        {item.type === 'series' && seasonsList.length > 0 && (
+          <section id="episodes" aria-label="Daftar episode">
+            <div className="cx-row-head" style={{ marginBottom: '18px' }}>
+              <h2 className="cx-sec-heading">
+                <span className="cx-accent-bar" aria-hidden="true" />
+                <span>Episodes</span>
+              </h2>
+
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                {/* Season Selector Pill */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <label
+                    htmlFor="cx-season-select"
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      letterSpacing: '0.14em',
+                      textTransform: 'uppercase',
+                      color: 'var(--cx-text-muted)'
+                    }}
+                  >
+                    Season
+                  </label>
                   <select
-                    aria-label="Select Season"
+                    id="cx-season-select"
                     value={selectedSeason}
                     onChange={(e) => {
                       const s = Number(e.target.value);
@@ -357,545 +749,616 @@ export default function MediaDetailView({
                         url.searchParams.set('s', String(s));
                         url.searchParams.set('e', '1');
                         window.history.replaceState({}, '', url.toString());
-                      } catch {}
+                      } catch {
+                        // Ignore
+                      }
                     }}
-                    className="bg-[#1c1c1e] hover:bg-[#2c2c2e] text-white text-base sm:text-lg font-bold px-4 py-2 rounded-xl border border-white/15 outline-none cursor-pointer"
+                    style={{
+                      height: '38px',
+                      padding: '0 14px',
+                      borderRadius: '999px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      backgroundColor: '#12111c',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      fontWeight: 600
+                    }}
                   >
                     {seasonsList.map((s) => (
-                      <option key={s.seasonNumber} value={s.seasonNumber}>
-                        Season {s.seasonNumber} ({s.episodes?.length || s.episodeCount || 0} Episodes)
+                      <option
+                        key={s.seasonNumber}
+                        value={s.seasonNumber}
+                        style={{ backgroundColor: '#12111c', color: '#ffffff' }}
+                      >
+                        Season {s.seasonNumber} ({s.episodes?.length || s.episodeCount || 0})
                       </option>
                     ))}
                   </select>
                 </div>
 
-                {/* Quick Season Pill Switcher */}
-                <div className="hidden sm:flex items-center gap-2 overflow-x-auto scrollbar-hide">
-                  {seasonsList.map((s) => {
-                    const active = selectedSeason === s.seasonNumber;
-                    return (
-                      <button
-                        key={s.seasonNumber}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSeason(s.seasonNumber);
-                          setSelectedEpisode(1);
-                          saveSeriesEpisode(item.slug, s.seasonNumber, 1);
-                          try {
-                            const url = new URL(window.location.href);
-                            url.searchParams.set('s', String(s.seasonNumber));
-                            url.searchParams.set('e', '1');
-                            window.history.replaceState({}, '', url.toString());
-                          } catch {}
-                        }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                          active
-                            ? 'bg-white text-black shadow'
-                            : 'bg-white/8 text-white/65 hover:bg-white/15 hover:text-white'
-                        }`}
-                      >
-                        Season {s.seasonNumber}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-white/55">
-                <img src="/apple-tv-assets/MetadataBadge_4k.svg" alt="4K" className="h-3.5 w-auto" />
-                <img src="/apple-tv-assets/MetadataBadge_DolbyVision.svg" alt="Dolby Vision" className="h-3.5 w-auto" />
-                <span>{currentSeasonObj?.episodes?.length || 0} Episodes Available</span>
-              </div>
-            </div>
-
-            {/* Quick Episode Jump Bar */}
-            <div className="flex items-center gap-1.5 flex-wrap mb-6 p-2.5 rounded-2xl bg-white/[0.04] border border-white/10">
-              <span className="text-xs font-bold text-white/60 px-2 shrink-0 flex items-center gap-1.5">
-                <span>⚡</span>
-                <span>Pilih Episode (S{selectedSeason}):</span>
-              </span>
-              {(currentSeasonObj?.episodes || []).map((ep, epIdx) => {
-                const isActive = selectedEpisode === ep.episodeNumber;
-                return (
-                  <button
-                    key={`ep-jump-${ep.seasonNumber || selectedSeason}-${ep.episodeNumber}-${epIdx}`}
-                    type="button"
-                    onClick={() => handleSelectEpisode(selectedSeason, ep.episodeNumber)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-[#0a84ff] text-white shadow-[0_0_12px_rgba(10,132,255,0.7)] scale-105 ring-2 ring-white/40'
-                        : 'bg-white/8 text-white/75 hover:bg-white/20 hover:text-white border border-white/5'
-                    }`}
-                  >
-                    Eps {ep.episodeNumber}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="atv-grid-4">
-              {(currentSeasonObj?.episodes || []).map((ep, epIdx) => {
-                const isCurrent =
-                  isPlaying &&
-                  selectedSeason === ep.seasonNumber &&
-                  selectedEpisode === ep.episodeNumber;
-                return (
-                  <div
-                    key={ep.id ? `${ep.id}-${epIdx}` : `ep-grid-${ep.seasonNumber || selectedSeason}-${ep.episodeNumber}-${epIdx}`}
-                    onClick={() => {
-                      handleSelectEpisode(ep.seasonNumber, ep.episodeNumber);
+                {/* Search Episode Pill */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <label
+                    htmlFor="cx-ep-search"
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      letterSpacing: '0.14em',
+                      textTransform: 'uppercase',
+                      color: 'var(--cx-text-muted)'
                     }}
-                    role="button"
-                    tabIndex={0}
-                    className={`group text-left rounded-2xl overflow-hidden bg-[#1c1c1e] border transition cursor-pointer flex flex-col ${
-                      isCurrent
-                        ? 'border-[#0a84ff] ring-2 ring-[#0a84ff]/40'
-                        : 'border-white/10 hover:border-white/25'
-                    }`}
                   >
-                    <div className="relative w-full aspect-video bg-[#2c2c2e] overflow-hidden">
-                      <img
-                        src={ep.stillPath || item.backdrop || item.poster}
-                        alt={ep.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <span className="w-11 h-11 rounded-full bg-white text-black flex items-center justify-center shadow-lg">
-                          ▶
+                    Filter
+                  </label>
+                  <div className="cx-search-form" style={{ width: '190px', height: '38px' }}>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      style={{ color: 'var(--cx-text-muted)', flexShrink: 0 }}
+                    >
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                    <input
+                      id="cx-ep-search"
+                      type="search"
+                      value={episodeQuery}
+                      onChange={(e) => setEpisodeQuery(e.target.value)}
+                      placeholder="Search episode..."
+                      className="cx-search-input"
+                    />
+                  </div>
+                </div>
+
+                {/* Sort Ascending/Descending Circle Button */}
+                <button
+                  type="button"
+                  onClick={() => setEpisodeAscending((v) => !v)}
+                  aria-label={episodeAscending ? 'Urutkan dari episode terbaru' : 'Urutkan dari episode pertama'}
+                  title={episodeAscending ? 'Urutan: 1 ke akhir' : 'Urutan: Akhir ke 1'}
+                  className="cx-arrow-btn"
+                  style={{ width: '38px', height: '38px' }}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m3 16 4 4 4-4" />
+                    <path d="M7 20V4" />
+                    <path d="m21 8-4-4-4 4" />
+                    <path d="M17 4v16" />
+                  </svg>
+                </button>
+
+                {/* List vs Compact Grid Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setEpisodeCompactView((v) => !v)}
+                  aria-label={episodeCompactView ? 'Tampilan daftar detail' : 'Tampilan kisi ringkas'}
+                  aria-pressed={episodeCompactView}
+                  title={episodeCompactView ? 'Tampilan Daftar' : 'Tampilan Ringkas'}
+                  className="cx-arrow-btn"
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderColor: episodeCompactView ? 'rgba(225, 29, 46, 0.6)' : undefined
+                  }}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="3" width="7" height="7" />
+                    <rect x="14" y="3" width="7" height="7" />
+                    <rect x="14" y="14" width="7" height="7" />
+                    <rect x="3" y="14" width="7" height="7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {filteredEpisodes.length === 0 ? (
+              <div
+                style={{
+                  padding: '32px 20px',
+                  textAlign: 'center',
+                  borderRadius: '12px',
+                  backgroundColor: '#12111c',
+                  border: '1px solid rgba(255, 255, 255, 0.08)'
+                }}
+              >
+                <p style={{ fontSize: '14px', fontWeight: 600, color: '#ffffff' }}>
+                  Episode tidak ditemukan
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setEpisodeQuery('')}
+                  className="cx-sort-pill cx-sort-pill--active"
+                  style={{ marginTop: '10px' }}
+                >
+                  Reset Pencarian Episode
+                </button>
+              </div>
+            ) : episodeCompactView ? (
+              <div className="cx-chip-row">
+                {filteredEpisodes.map((ep, epIdx) => {
+                  const active =
+                    selectedSeason === (ep.seasonNumber || selectedSeason) &&
+                    selectedEpisode === ep.episodeNumber;
+                  return (
+                    <button
+                      key={`compact-${ep.seasonNumber || selectedSeason}-${ep.episodeNumber}-${epIdx}`}
+                      type="button"
+                      onClick={() =>
+                        handleSelectEpisode(ep.seasonNumber || selectedSeason, ep.episodeNumber)
+                      }
+                      className={`cx-chip ${active ? 'cx-chip--active' : ''}`}
+                    >
+                      Eps {ep.episodeNumber}: {ep.title}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {filteredEpisodes.map((ep, epIdx) => {
+                  const epSeason = ep.seasonNumber || selectedSeason;
+                  const isCurrent =
+                    selectedSeason === epSeason && selectedEpisode === ep.episodeNumber;
+                  return (
+                    <button
+                      key={ep.id ? `${ep.id}-${epIdx}` : `ep-row-${epSeason}-${ep.episodeNumber}-${epIdx}`}
+                      type="button"
+                      onClick={() => handleSelectEpisode(epSeason, ep.episodeNumber)}
+                      className={`cx-ep-row ${isCurrent ? 'cx-ep-row--active' : ''}`}
+                    >
+                      <div className="cx-ep-thumb">
+                        <img
+                          src={ep.stillPath || item.backdrop || item.poster}
+                          alt={`Episode ${ep.episodeNumber}: ${ep.title}`}
+                          width={320}
+                          height={180}
+                          loading="lazy"
+                          decoding="async"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                        <span
+                          style={{
+                            position: 'absolute',
+                            bottom: '6px',
+                            right: '6px',
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            backgroundColor: 'rgba(10, 9, 18, 0.84)',
+                            fontSize: '10.5px',
+                            fontWeight: 600,
+                            color: '#ffffff'
+                          }}
+                        >
+                          {ep.runtime || 45}m
                         </span>
                       </div>
-                      <span className="absolute bottom-2 left-2.5 px-2 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white uppercase tracking-wider">
-                        EPISODE {ep.episodeNumber}
-                      </span>
-                      <span className="absolute bottom-2 right-2.5 px-2 py-0.5 rounded bg-black/80 text-[10px] font-medium text-white/80">
-                        {ep.runtime || 45}m
-                      </span>
-                    </div>
-                    <div className="p-3.5 flex-1 flex flex-col justify-between">
-                      <div>
-                        <p className="text-sm font-bold text-white truncate">{ep.title}</p>
-                        <p className="text-xs text-white/60 line-clamp-2 mt-1 leading-relaxed">
+
+                      <div style={{ flex: 1, minWidth: 0, paddingTop: '2px' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                            flexWrap: 'wrap'
+                          }}
+                        >
+                          <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#ffffff' }}>
+                            {ep.episodeNumber}. {ep.title}
+                          </span>
+                          {isCurrent && (
+                            <span
+                              style={{
+                                fontSize: '10.5px',
+                                fontWeight: 700,
+                                letterSpacing: '0.14em',
+                                textTransform: 'uppercase',
+                                color: 'var(--cx-accent-bright)'
+                              }}
+                            >
+                              {isPlaying ? 'Now Playing' : 'Selected'}
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          style={{
+                            marginTop: '6px',
+                            fontSize: '13px',
+                            lineHeight: 1.5,
+                            color: 'var(--cx-text-muted)',
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden'
+                          }}
+                        >
                           {ep.overview}
                         </p>
                       </div>
-                      <div className="mt-3 pt-2 border-t border-white/8 flex items-center justify-between text-[11px] text-white/45">
-                        <span>{ep.airDate}</span>
-                        <span className="text-white/70 font-semibold group-hover:text-[#47a1ff]">
-                          Play Episode →
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
         )}
 
-        {/* 2. TRAILERS & BONUS EXTRAS */}
-        <section className="pb-10 border-b border-white/10">
-          <div className="flex items-center gap-3 mb-4">
-            <h2 className="text-lg sm:text-xl font-bold text-white">Trailer &amp; Video Ekstra</h2>
-          </div>
-          <div className="atv-grid-4">
-            <button
-              type="button"
-              onClick={() => openTrailer(item.title, item.trailerUrl)}
-              className="group text-left cursor-pointer"
-            >
-              <div className="relative aspect-video rounded-[14px] overflow-hidden bg-[#1c1c1e] border border-white/10">
-                <img
-                  src={item.backdrop || item.poster}
-                  alt={`${item.title} Official Trailer`}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                  <span className="w-12 h-12 rounded-full bg-white/90 text-black flex items-center justify-center shadow-xl group-hover:scale-110 transition">
-                    ▶
-                  </span>
+        {/* 2. Cast Portrait Row matching cinex.watch/movie/:id */}
+        {castEntries.length > 0 && (
+          <section aria-label="Pemeran dan sutradara">
+            <div className="cx-row-head">
+              <h2 className="cx-sec-heading">
+                <span className="cx-accent-bar" aria-hidden="true" />
+                <span>Cast</span>
+              </h2>
+              <div className="cx-row-actions">
+                <div className="cx-arrow-group">
+                  <button
+                    type="button"
+                    onClick={() => scrollCast('left')}
+                    aria-label="Geser daftar pemeran ke kiri"
+                    className="cx-arrow-btn"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollCast('right')}
+                    aria-label="Geser daftar pemeran ke kanan"
+                    className="cx-arrow-btn"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
                 </div>
-                <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-black/80 text-[11px] font-semibold text-white">
-                  2:24
-                </span>
               </div>
-              <p className="text-xs sm:text-sm font-semibold text-white mt-2 truncate">
-                Official Trailer · {item.title}
-              </p>
-              <p className="text-[11px] text-white/50">4K HDR · Dolby Atmos</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlaying(true);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="group text-left cursor-pointer"
-            >
-              <div className="relative aspect-video rounded-[14px] overflow-hidden bg-[#1c1c1e] border border-white/10">
-                <img
-                  src={item.backdrop || item.poster}
-                  alt={`${item.title} Full Stream`}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                  <span className="w-12 h-12 rounded-full bg-[#0a84ff] text-white flex items-center justify-center shadow-xl group-hover:scale-110 transition">
-                    ▶
-                  </span>
-                </div>
-                <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#0a84ff] text-[11px] font-bold text-white">
-                  FULL 4K STREAM
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm font-semibold text-white mt-2 truncate">
-                Tonton {item.type === 'series' ? 'Episode' : 'Film'} · {item.title}
-              </p>
-              <p className="text-[11px] text-white/50">5 Multi-Server Mirrors · Subtitle Indonesia</p>
-            </button>
-          </div>
-        </section>
-
-        {/* 4. CAST & CREW: Modern horizontal scroll cards with photo + gradient */}
-        {((dynamicCast.length > 0) || (item.cast && item.cast.length > 0)) && (
-          <section className="pb-10 border-b border-white/10">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg sm:text-xl font-bold text-white">Cast &amp; Crew</h2>
-              <span className="text-xs text-white/60 font-medium">
-                {(dynamicCast.length > 0 ? dynamicCast.length : item.cast?.length || 0) + (item.director ? 1 : 0)} People
-              </span>
             </div>
-            <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-3">
-              {(dynamicCast.length > 0 ? dynamicCast : item.cast).map((actor: any, idx: number) => {
-                const actorName =
-                  typeof actor === 'string' ? actor : actor?.name || 'Cast Member';
-                const actorCharacter =
-                  typeof actor === 'string' ? 'Cast' : actor?.character || 'Cast';
-                // Prioritize profileUrl from TMDB, then castPhotos map, then profilePath from catalog
-                const actorProfile =
-                  actor?.profileUrl ||
-                  castPhotos[actorName] ||
-                  (typeof actor === 'string' ? null : actor?.profilePath || null);
-                const actorKey =
-                  typeof actor === 'string'
-                    ? `${actor}-${idx}`
-                    : actor?.id || `${actorName}-${idx}`;
-                const initials = actorName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
-                const gradients = [
-                  'from-purple-600 to-blue-500',
-                  'from-rose-500 to-orange-400',
-                  'from-emerald-500 to-cyan-400',
-                  'from-amber-500 to-pink-500',
-                  'from-indigo-500 to-purple-400',
-                  'from-teal-500 to-green-400',
-                ];
-                const grad = gradients[idx % gradients.length];
+
+            <div ref={castTrackRef} className="cx-track no-scrollbar">
+              {castEntries.map((person) => {
+                const initials = person.name
+                  .split(' ')
+                  .map((n) => n[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase();
                 return (
-                  <div key={actorKey} className="flex-shrink-0 w-[120px] group cursor-pointer">
-                    <div className="relative w-[120px] h-[150px] rounded-2xl overflow-hidden mb-2.5 shadow-lg border border-white/10 group-hover:border-white/30 transition-all duration-300 group-hover:scale-[1.03]">
-                      {actorProfile ? (
+                  <div key={person.key} className="cx-cast-card">
+                    <div className="cx-cast-photo" style={{ position: 'relative' }}>
+                      {person.photo ? (
                         <img
-                          alt={actorName}
-                          className="w-full h-full object-cover object-top"
-                          draggable={false}
-                          src={actorProfile}
+                          src={person.photo}
+                          alt={person.name}
+                          width={240}
+                          height={360}
+                          loading="lazy"
+                          decoding="async"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center' }}
                           onError={(e) => {
-                            // Fallback to initials if image fails to load
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            const parent = (e.currentTarget as HTMLImageElement).parentElement;
-                            if (parent) {
-                              const fallback = parent.querySelector('.cast-initials-fallback') as HTMLElement;
-                              if (fallback) fallback.style.display = 'flex';
-                            }
+                            e.currentTarget.style.display = 'none';
+                            const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
+                            if (fb) fb.style.display = 'grid';
                           }}
                         />
                       ) : null}
                       <div
-                        className={`cast-initials-fallback w-full h-full bg-gradient-to-br ${grad} items-center justify-center ${actorProfile ? 'hidden absolute inset-0' : 'flex'}`}
+                        style={{
+                          display: person.photo ? 'none' : 'grid',
+                          placeItems: 'center',
+                          width: '100%',
+                          height: '100%',
+                          backgroundColor: '#181725',
+                          color: 'var(--cx-text-secondary)',
+                          fontSize: '20px',
+                          fontWeight: 800,
+                          letterSpacing: '0.04em'
+                        }}
                       >
-                        <span className="text-white text-2xl font-black tracking-tight drop-shadow">{initials}</span>
+                        {initials}
                       </div>
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                     </div>
-                    <p className="text-xs font-bold text-white truncate leading-snug">{actorName}</p>
-                    <p className="text-[11px] text-white/45 truncate mt-0.5 italic">{actorCharacter}</p>
+                    <p
+                      style={{
+                        marginTop: '8px',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        color: '#ffffff',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
+                      {person.name}
+                    </p>
+                    <p
+                      style={{
+                        marginTop: '2px',
+                        fontSize: '11.5px',
+                        color: person.role === 'Director' ? 'var(--cx-accent-bright)' : 'var(--cx-text-muted)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
+                      {person.role}
+                    </p>
                   </div>
                 );
               })}
-
-              {item.director && (() => {
-                const initials = item.director.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
-                return (
-                  <div className="flex-shrink-0 w-[120px] group cursor-pointer">
-                    <div className="relative w-[120px] h-[150px] rounded-2xl overflow-hidden mb-2.5 shadow-lg border border-[#0a84ff]/40 group-hover:border-[#0a84ff]/80 transition-all duration-300 group-hover:scale-[1.03]">
-                      {directorPhoto ? (
-                        <img
-                          alt={item.director}
-                          className="w-full h-full object-cover object-top"
-                          draggable={false}
-                          src={directorPhoto}
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            const parent = (e.currentTarget as HTMLImageElement).parentElement;
-                            if (parent) {
-                              const fallback = parent.querySelector('.dir-initials-fallback') as HTMLElement;
-                              if (fallback) fallback.style.display = 'flex';
-                            }
-                          }}
-                        />
-                      ) : null}
-                      <div className={`dir-initials-fallback w-full h-full bg-gradient-to-br from-[#0a84ff] to-[#5ac8fa] items-center justify-center ${directorPhoto ? 'hidden absolute inset-0' : 'flex'}`}>
-                        <span className="text-white text-2xl font-black tracking-tight drop-shadow">{initials}</span>
-                      </div>
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                      <span className="absolute bottom-2 left-0 right-0 text-center text-[10px] font-bold text-white/90 uppercase tracking-widest">Director</span>
-                    </div>
-                    <p className="text-xs font-bold text-white truncate leading-snug">{item.director}</p>
-                    <p className="text-[11px] text-[#47a1ff] truncate mt-0.5 font-semibold">🎬 Director</p>
-                  </div>
-                );
-              })()}
             </div>
           </section>
         )}
 
-        {/* 4B. REKOMENDASI FILM / SERIAL SERUPA (CONTEXTUAL RECOMMENDATIONS) */}
+        {/* 3. You may like (16:9 Widescreen Landscape Cards matching cinex-detail.png) */}
         {related && related.length > 0 && (
-          <section className="atv-shelf group/shelf pb-10 border-b border-white/10" aria-label="Rekomendasi Serupa">
-            <div className="atv-shelf-header">
-              <div>
-                <div className="flex items-center flex-wrap gap-2.5">
-                  <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight flex items-center gap-2">
-                    <span>✨</span>
-                    <span>{item.type === 'series' ? 'Rekomendasi Serial Serupa' : 'Rekomendasi Film Serupa'}</span>
-                  </h2>
-                  <span className="atv-shelf-count-badge">
-                    {item.genres[0] || 'Genre'} · Top Rated
-                  </span>
-                </div>
-                <p className="text-xs text-white/50 mt-1">
-                  Pilihan {item.type === 'series' ? 'serial' : 'film'} dengan atmosfer, genre {item.genres?.slice(0, 2).join(' & ')}, dan rating terbaik yang relevan.
-                </p>
+          <section aria-label="Rekomendasi serupa">
+            <div className="cx-row-head">
+              <h2 className="cx-sec-heading">
+                <span className="cx-accent-bar" aria-hidden="true" />
+                <span>You may like</span>
+              </h2>
+              <div className="cx-row-actions">
+                <Link
+                  href={item.type === 'series' ? '/series' : '/movie'}
+                  className="cx-see-all-link"
+                >
+                  See All
+                </Link>
               </div>
-              <Link
-                href={item.type === 'series' ? '/series' : '/movie'}
-                className="atv-see-all-btn"
-              >
-                <span>Lihat Semua</span>
-                <span>›</span>
-              </Link>
             </div>
 
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => scrollRow('detail-related-row', 'left')}
-                aria-label="Previous Recommendations"
-                className="atv-shelf-arrow items-center justify-center absolute left-2 top-1/2 -translate-y-1/2 z-20 atv-paddle-btn opacity-0 group-hover/shelf:opacity-100"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollRow('detail-related-row', 'right')}
-                aria-label="Next Recommendations"
-                className="atv-shelf-arrow items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 z-20 atv-paddle-btn opacity-0 group-hover/shelf:opacity-100"
-              >
-                ›
-              </button>
-
-              <div id="detail-related-row" className="atv-shelf-scroll">
-                {related.map((rel) => (
-                  <ContentCard key={rel.slug} item={rel} variant="poster" />
-                ))}
-              </div>
+            <div className="cx-landscape-grid">
+              {related.slice(0, 8).map((rel) => (
+                <ContentCard key={rel.slug} item={rel} variant="landscape" widthClass="w-full" />
+              ))}
             </div>
           </section>
         )}
 
-        {/* 5. ABOUT: Glassmorphism cards with visual ratings & badges */}
-        <section className="pb-10 border-b border-white/10">
-          <h2 className="text-lg sm:text-xl font-bold text-white mb-6">About</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-
-            {/* Card 1: Synopsis with genre pills */}
-            <div className="relative rounded-2xl overflow-hidden border border-white/10 p-5" style={{ background: 'linear-gradient(135deg, rgba(28,28,30,0.95) 0%, rgba(44,44,46,0.80) 100%)', backdropFilter: 'blur(20px)' }}>
-              <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-              <h3 className="text-base font-bold text-white mb-2 leading-tight">{item.title}</h3>
-              <div className="flex flex-wrap gap-1.5 mb-3">
-                {item.genres.slice(0, 4).map((g) => (
-                  <span key={g} className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-white/70 border border-white/10">{g}</span>
-                ))}
-              </div>
-              <p className="text-xs sm:text-sm text-white/70 leading-relaxed line-clamp-5">{cleanOverview}</p>
-              <div className="mt-4 pt-3 border-t border-white/8 flex items-center gap-3 text-xs text-white/50">
-                <span>📅 {item.year}</span>
-                <span>·</span>
-                <span>🌍 {item.country || 'USA'}</span>
-                {item.runtime > 0 && <><span>·</span><span>⏱ {Math.floor(item.runtime/60)}h {item.runtime%60}m</span></>}
-              </div>
-            </div>
-
-            {/* Card 2: Ratings with big visual score bars */}
-            <div className="relative rounded-2xl overflow-hidden border border-white/10 p-5 flex flex-col justify-between" style={{ background: 'linear-gradient(135deg, rgba(28,28,30,0.95) 0%, rgba(44,44,46,0.80) 100%)', backdropFilter: 'blur(20px)' }}>
-              <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-[#ff4500]/40 to-transparent" />
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-white/60 mb-4">Ratings &amp; Score</p>
-
-                {/* IMDb Score: big hero number */}
-                <div className="flex items-end gap-3 mb-5">
-                  <div>
-                    <span className="text-5xl font-black text-[#ffd60a] leading-none">{item.voteAverage}</span>
-                    <span className="text-lg font-bold text-white/50 ml-1">/10</span>
-                  </div>
-                  <div className="pb-1">
-                    <p className="text-xs font-bold text-white/90">IMDb Score</p>
-                    <p className="text-[11px] text-white/60">Rating Resmi Pengguna</p>
-                  </div>
-                </div>
-
-                {/* Score bar */}
-                <div className="mb-5">
-                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                    <div className="h-full rounded-full bg-gradient-to-r from-[#ffd60a] to-[#ff9f0a]" style={{ width: `${Math.round(parseFloat(String(item.voteAverage)) * 10)}%` }} />
-                  </div>
-                </div>
-
-                {/* Validated scores */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 border border-white/8">
-                    {realRtRating ? (
-                      <>
-                        <img src="/apple-tv-assets/RTLargeCertified.svg" alt="RT" className="h-8 w-8 object-contain shrink-0" />
-                        <div>
-                          <p className="text-base font-extrabold text-white leading-none">{realRtRating}</p>
-                          <p className="text-[10px] text-white/60 mt-0.5">Tomatometer</p>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="h-7 w-7 rounded-lg bg-[#f5c518] flex items-center justify-center font-black text-black text-xs shrink-0">
-                          ★
-                        </div>
-                        <div>
-                          <p className="text-base font-extrabold text-white leading-none">{item.voteAverage || '7.5'}</p>
-                          <p className="text-[10px] text-white/60 mt-0.5">Skor IMDb</p>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 border border-white/8">
-                    <div className="h-7 w-7 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center font-bold text-emerald-400 text-xs shrink-0">
-                      ✓
-                    </div>
-                    <div>
-                      <p className="text-base font-extrabold text-white leading-none">{item.quality || '1080p'}</p>
-                      <p className="text-[10px] text-white/60 mt-0.5">Kualitas Video</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Card 3: Tech specs with badge grid */}
-            <div className="relative rounded-2xl overflow-hidden border border-white/10 p-5 flex flex-col justify-between" style={{ background: 'linear-gradient(135deg, rgba(28,28,30,0.95) 0%, rgba(44,44,46,0.80) 100%)', backdropFilter: 'blur(20px)' }}>
-              <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-emerald-400/30 to-transparent" />
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-4">Kualitas &amp; Fitur</p>
-
-                {/* Rating + Age */}
-                <div className="flex items-center gap-2 mb-4">
-                  <img src={item.type === 'series' ? '/apple-tv-assets/MetadataBadge_TV-MA.svg' : '/apple-tv-assets/MetadataBadge_PG-13.svg'} alt="Rating" className="h-6 w-auto" />
-                  <div className="flex items-center gap-1.5 bg-white/8 rounded-full px-2.5 py-1 border border-white/10">
-                    <img src="/apple-tv-assets/Common_Sense_onDark.svg" alt="Common Sense" className="h-3.5 w-auto" />
-                    <span className="text-xs font-bold text-white/80">Age 15+</span>
-                  </div>
-                </div>
-
-                {/* Quality badge grid */}
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {[
-                    { src: '/apple-tv-assets/MetadataBadge_4k.svg', alt: '4K' },
-                    { src: '/apple-tv-assets/MetadataBadge_DolbyVision.svg', alt: 'Dolby Vision' },
-                    { src: '/apple-tv-assets/MetadataBadge_DolbyAtmos.svg', alt: 'Dolby Atmos' },
-                    { src: '/apple-tv-assets/MetadataBadge_CC.svg', alt: 'CC' },
-                    { src: '/apple-tv-assets/MetadataBadge_SDH.svg', alt: 'SDH' },
-                    { src: '/apple-tv-assets/MetadataBadge_AD.svg', alt: 'AD' },
-                  ].map((b) => (
-                    <div key={b.alt} className="flex items-center gap-1.5 bg-white/6 border border-white/10 rounded-lg px-2 py-1.5">
-                      <img src={b.src} alt={b.alt} className="h-3.5 w-auto" />
-                      <span className="text-[10px] text-white/55 font-semibold">{b.alt}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <p className="text-xs text-white/50 leading-relaxed">
-                  Streaming 4K Ultra HD · Dolby Vision HDR · Spatial Atmos · Subtitle Indonesia
-                </p>
-              </div>
-              {/* Server status */}
-              <div className="mt-4 pt-3 border-t border-white/8 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
-                <span className="text-xs text-emerald-400 font-semibold">6 Server Aktif · Sub Indo Tersedia</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 6. CUSTOMER REVIEWS: Real TMDB reviews + user reviews */}
-        <section className="pb-6">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="text-lg sm:text-xl font-bold text-white">Ulasan Penonton</h2>
+        {/* 4. Production Details & Verified Audience Reviews */}
+        <section aria-label="Detail produksi dan ulasan penonton">
+          <div className="cx-row-head" style={{ marginBottom: '20px' }}>
+            <h2 className="cx-sec-heading">
+              <span className="cx-accent-bar" aria-hidden="true" />
+              <span>Details &amp; Reviews</span>
+            </h2>
+            {item.imdbId && (
               <a
                 href={`https://www.imdb.com/title/${item.imdbId}/reviews/`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#f5c518]/40 bg-[#f5c518]/10 text-[10px] font-bold text-[#f5c518] hover:bg-[#f5c518]/20 transition"
+                className="cx-see-all-link"
               >
-                <span>⭐</span> IMDb · RT · Letterboxd
+                IMDb ({item.voteAverage || '7.5'})
+                {realRtRating ? ` · RT ${realRtRating}` : ''}
               </a>
-            </div>
-            <span className="px-3 py-1 rounded-full bg-white/8 border border-white/12 text-xs font-bold text-white/70">
-              {tmdbReviews.length + itemComments.length} Ulasan
-            </span>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* Write local review form */}
-            <div className="relative rounded-2xl overflow-hidden border border-[#0a84ff]/30 p-5" style={{ background: 'linear-gradient(135deg, rgba(10,132,255,0.08) 0%, rgba(28,28,30,0.95) 100%)', backdropFilter: 'blur(20px)' }}>
-              <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-[#0a84ff]/60 to-transparent" />
-              <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                <span className="w-7 h-7 rounded-full bg-[#0a84ff]/20 border border-[#0a84ff]/40 flex items-center justify-center text-sm">✍️</span>
+          {/* Compact Technical Spec Strip */}
+          <dl
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '12px',
+              padding: '18px',
+              borderRadius: '12px',
+              backgroundColor: '#12111c',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              marginBottom: '24px'
+            }}
+          >
+            <div>
+              <dt style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--cx-text-muted)' }}>
+                Network / Studio
+              </dt>
+              <dd style={{ marginTop: '4px', fontSize: '13.5px', fontWeight: 600, color: '#ffffff' }}>
+                {item.network || 'Cinema Release'}
+              </dd>
+            </div>
+            <div>
+              <dt style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--cx-text-muted)' }}>
+                Country
+              </dt>
+              <dd style={{ marginTop: '4px', fontSize: '13.5px', fontWeight: 600, color: '#ffffff' }}>
+                {item.country || 'International'}
+              </dd>
+            </div>
+            <div>
+              <dt style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--cx-text-muted)' }}>
+                Release &amp; Runtime
+              </dt>
+              <dd style={{ marginTop: '4px', fontSize: '13.5px', fontWeight: 600, color: '#ffffff' }}>
+                {item.year} · {durationText}
+              </dd>
+            </div>
+            <div>
+              <dt style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--cx-text-muted)' }}>
+                Subtitles
+              </dt>
+              <dd style={{ marginTop: '4px', fontSize: '13.5px', fontWeight: 600, color: '#6ee7b7' }}>
+                Bahasa Indonesia &amp; English CC
+              </dd>
+            </div>
+          </dl>
+
+          {/* Reviews Grid + Write Review Form */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div
+              style={{
+                padding: '20px',
+                borderRadius: '12px',
+                backgroundColor: '#12111c',
+                border: '1px solid rgba(255, 255, 255, 0.09)'
+              }}
+            >
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#ffffff', marginBottom: '14px' }}>
                 Tulis Ulasan
               </h3>
               <form onSubmit={handleSubmitComment}>
-                <div className="mb-4">
-                  <p className="text-[11px] text-white/50 mb-2 font-semibold uppercase tracking-wider">Rating Kamu</p>
-                  <div className="flex items-center gap-0.5 mb-1.5">
-                    {[1,2,3,4,5,6,7,8,9,10].map((r) => (
-                      <button key={r} type="button" onClick={() => setCommentRating(r)} className="text-xl transition-transform cursor-pointer hover:scale-125" title={`${r}/10`}>
-                        <span className={r <= commentRating ? 'text-[#ffd60a]' : 'text-white/20'}>★</span>
-                      </button>
+                <div style={{ marginBottom: '14px' }}>
+                  <label
+                    htmlFor="cx-review-rating"
+                    style={{
+                      display: 'block',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                      color: 'var(--cx-text-muted)',
+                      marginBottom: '6px'
+                    }}
+                  >
+                    Rating Anda ({commentRating}/10)
+                  </label>
+                  <select
+                    id="cx-review-rating"
+                    value={commentRating}
+                    onChange={(e) => setCommentRating(Number(e.target.value))}
+                    style={{
+                      width: '100%',
+                      height: '40px',
+                      padding: '0 12px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(255, 255, 255, 0.14)',
+                      backgroundColor: '#0a0912',
+                      color: '#ffffff',
+                      fontSize: '13.5px',
+                      fontWeight: 600
+                    }}
+                  >
+                    {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((score) => (
+                      <option key={score} value={score} style={{ backgroundColor: '#0a0912', color: '#ffffff' }}>
+                        {score} / 10
+                      </option>
                     ))}
-                  </div>
-                  <p className="text-xs font-bold text-[#ffd60a]">★ {commentRating}/10</p>
+                  </select>
                 </div>
-                <textarea rows={4} value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={`Bagikan pendapat kamu tentang ${item.title}...`} className="w-full rounded-xl bg-black/40 border border-white/12 p-3 text-xs sm:text-sm text-white placeholder:text-white/30 outline-none focus:border-[#0a84ff]/70 resize-none transition mb-3" />
-                <button type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#0a84ff] to-[#5ac8fa] hover:opacity-90 text-xs sm:text-sm font-bold text-white transition cursor-pointer shadow-lg shadow-[#0a84ff]/20">Kirim Ulasan</button>
+
+                <div style={{ marginBottom: '12px' }}>
+                  <label
+                    htmlFor="cx-review-body"
+                    style={{
+                      display: 'block',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                      color: 'var(--cx-text-muted)',
+                      marginBottom: '6px'
+                    }}
+                  >
+                    Komentar
+                  </label>
+                  <textarea
+                    id="cx-review-body"
+                    rows={4}
+                    value={commentText}
+                    onChange={(e) => {
+                      setCommentText(e.target.value);
+                      if (commentError) setCommentError(null);
+                    }}
+                    placeholder={`Bagikan pendapat Anda tentang ${item.title}...`}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      border: commentError
+                        ? '1px solid rgba(225, 29, 46, 0.85)'
+                        : '1px solid rgba(255, 255, 255, 0.14)',
+                      backgroundColor: '#0a0912',
+                      color: '#ffffff',
+                      fontSize: '13.5px',
+                      resize: 'vertical'
+                    }}
+                  />
+                  {commentError && (
+                    <p role="alert" style={{ marginTop: '6px', fontSize: '12px', color: 'var(--cx-accent-bright)' }}>
+                      {commentError}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  className="cx-chip cx-chip--active"
+                  style={{ width: '100%', minHeight: '42px', borderRadius: '6px' }}
+                >
+                  Kirim Ulasan
+                </button>
               </form>
+
               {itemComments.length > 0 && (
-                <div className="mt-5 pt-4 border-t border-white/10 space-y-3">
-                  <p className="text-[11px] text-white/40 font-semibold uppercase tracking-wider">Ulasan dari kamu</p>
+                <div
+                  style={{
+                    marginTop: '18px',
+                    paddingTop: '14px',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}
+                >
                   {itemComments.map((c) => (
-                    <div key={c.id} className="rounded-xl bg-white/5 border border-white/8 p-3">
-                      <div className="flex items-center justify-between mb-1">
-                        <p className="text-xs font-bold text-white">{c.authorName}</p>
-                        <span className="text-[10px] font-bold text-[#ffd60a]">★ {c.rating}/10</span>
+                    <div
+                      key={c.id}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '8px',
+                        backgroundColor: '#181725',
+                        border: '1px solid rgba(255, 255, 255, 0.07)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                        <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#ffffff' }}>{c.authorName}</span>
+                        <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--cx-accent-bright)' }}>
+                          {c.rating}/10
+                        </span>
                       </div>
-                      <p className="text-[11px] text-white/65 leading-relaxed line-clamp-3">{c.content}</p>
-                      <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-white/8">
-                        <span className="text-[10px] text-white/35">{c.createdAt}</span>
-                        <button type="button" onClick={() => toggleCommentLike(c.id)} className={`text-[10px] px-2 py-0.5 rounded-full cursor-pointer ${c.likedByMe ? 'bg-[#0a84ff] text-white' : 'text-white/50 hover:text-white'}`}>♥ {c.likes}</button>
+                      <p style={{ fontSize: '12.5px', lineHeight: 1.5, color: 'var(--cx-text-secondary)' }}>
+                        {c.content}
+                      </p>
+                      <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span style={{ fontSize: '11px', color: 'var(--cx-text-muted)' }}>{c.createdAt}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleCommentLike(c.id)}
+                          aria-pressed={c.likedByMe}
+                          className={`cx-sort-pill ${c.likedByMe ? 'cx-sort-pill--active' : ''}`}
+                          style={{ minHeight: '26px', padding: '0 10px', fontSize: '11px' }}
+                        >
+                          Like ({c.likes})
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -903,269 +1366,185 @@ export default function MediaDetailView({
               )}
             </div>
 
-            {/* TMDB real reviews grid */}
             <div className="lg:col-span-2">
               {tmdbReviewsLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {[1,2,3,4].map((i) => (
-                    <div key={i} className="rounded-2xl border border-white/8 p-4 animate-pulse" style={{ background: 'rgba(28,28,30,0.9)' }}>
-                      <div className="flex items-center gap-2.5 mb-3"><div className="w-9 h-9 rounded-full bg-white/10" /><div className="flex-1 space-y-1.5"><div className="h-3 bg-white/10 rounded w-3/4" /><div className="h-2 bg-white/8 rounded w-1/2" /></div></div>
-                      <div className="space-y-1.5"><div className="h-2 bg-white/8 rounded" /><div className="h-2 bg-white/8 rounded w-5/6" /><div className="h-2 bg-white/8 rounded w-4/6" /></div>
-                    </div>
+                <div role="status" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      style={{
+                        height: '164px',
+                        borderRadius: '12px',
+                        backgroundColor: '#12111c',
+                        border: '1px solid rgba(255, 255, 255, 0.07)'
+                      }}
+                    />
                   ))}
+                </div>
+              ) : tmdbReviewsError ? (
+                <div
+                  role="alert"
+                  style={{
+                    padding: '28px 20px',
+                    borderRadius: '12px',
+                    backgroundColor: '#12111c',
+                    border: '1px solid rgba(225, 29, 46, 0.4)',
+                    textAlign: 'center'
+                  }}
+                >
+                  <p style={{ fontSize: '14px', fontWeight: 600, color: '#ffffff' }}>
+                    {tmdbReviewsError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={loadReviews}
+                    className="cx-sort-pill cx-sort-pill--active"
+                    style={{ marginTop: '12px' }}
+                  >
+                    Muat Ulang Ulasan
+                  </button>
                 </div>
               ) : tmdbReviews.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {tmdbReviews.map((r, idx) => {
-                    const ratingColor = r.rating === null ? '#94a3b8' : r.rating >= 8 ? '#34d399' : r.rating >= 6 ? '#ffd60a' : '#f87171';
-                    const avatarGrads = ['from-purple-500 to-blue-500','from-rose-500 to-orange-400','from-emerald-500 to-teal-400','from-amber-500 to-rose-500'];
-                    const avGrad = avatarGrads[idx % avatarGrads.length];
-                    const initials = r.author.split(' ').map((n: string) => n[0]).join('').slice(0,2).toUpperCase() || 'U';
-                    // Source badge styling
-                    const sourceMeta: Record<string, { color: string; bg: string; dot: string; label: string; icon: string }> = {
-                      IMDb:              { color: '#f5c518', bg: 'rgba(245,197,24,0.12)',  dot: '#f5c518', label: 'IMDb', icon: '⭐' },
-                      Letterboxd:        { color: '#00c030', bg: 'rgba(0,192,48,0.10)',    dot: '#00c030', label: 'Letterboxd', icon: '🟢' },
-                      'Rotten Tomatoes': { color: '#fa320a', bg: 'rgba(250,50,10,0.12)',   dot: '#fa320a', label: 'Rotten Tomatoes', icon: '🍅' },
-                      Metacritic:        { color: '#ffcc34', bg: 'rgba(255,204,52,0.10)',  dot: '#ffcc34', label: 'Metacritic', icon: 'Ⓜ️' },
-                      TMDB:              { color: '#01b4e4', bg: 'rgba(1,180,228,0.10)',   dot: '#01b4e4', label: 'TMDB', icon: '🎬' },
-                    };
-                    const sm = sourceMeta[r.source] || sourceMeta['IMDb'];
-                    const accentColor = r.source === 'IMDb'
-                      ? 'via-[#f5c518]/30'
-                      : r.source === 'Letterboxd'
-                      ? 'via-[#00c030]/30'
-                      : r.source === 'Rotten Tomatoes'
-                      ? 'via-[#fa320a]/30'
-                      : r.source === 'Metacritic'
-                      ? 'via-[#ffcc34]/30'
-                      : 'via-[#01b4e4]/30';
+                  {tmdbReviews.map((r) => {
+                    const initials = r.author
+                      .split(' ')
+                      .map((n) => n[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase() || 'U';
                     return (
-                      <div key={r.id} className="relative rounded-2xl overflow-hidden border border-white/10 hover:border-white/20 transition-all duration-300 p-4 flex flex-col justify-between" style={{ background: 'linear-gradient(135deg, rgba(28,28,30,0.98) 0%, rgba(44,44,46,0.85) 100%)', backdropFilter: 'blur(16px)' }}>
-                        <div className={`absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent ${accentColor} to-transparent`} />
+                      <article
+                        key={r.id}
+                        style={{
+                          padding: '18px',
+                          borderRadius: '12px',
+                          backgroundColor: '#12111c',
+                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between'
+                        }}
+                      >
                         <div>
-                          <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-2.5">
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                               {r.avatar ? (
-                                <img src={r.avatar} alt={r.author} className="w-9 h-9 rounded-full object-cover shrink-0 border border-white/20" />
+                                <img
+                                  src={r.avatar}
+                                  alt={r.author}
+                                  width={36}
+                                  height={36}
+                                  loading="lazy"
+                                  style={{ width: '36px', height: '36px', borderRadius: '999px', objectFit: 'cover', flexShrink: 0 }}
+                                />
                               ) : (
-                                <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${avGrad} flex items-center justify-center text-xs font-black text-white shadow-md shrink-0`}>{initials}</div>
+                                <div
+                                  style={{
+                                    width: '36px',
+                                    height: '36px',
+                                    borderRadius: '999px',
+                                    backgroundColor: '#181725',
+                                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                                    display: 'grid',
+                                    placeItems: 'center',
+                                    fontSize: '12px',
+                                    fontWeight: 800,
+                                    color: '#ffffff',
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  {initials}
+                                </div>
                               )}
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-white truncate">{r.author}</p>
-                                <p className="text-[10px] text-white/40">@{r.username} · {r.createdAt}</p>
+                              <div style={{ minWidth: 0 }}>
+                                <p style={{ fontSize: '13px', fontWeight: 700, color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {r.author}
+                                </p>
+                                <p style={{ fontSize: '11px', color: 'var(--cx-text-muted)' }}>
+                                  {r.source} · {r.createdAt}
+                                </p>
                               </div>
                             </div>
-                            {r.rating !== null ? (
-                              <div className="shrink-0 flex flex-col items-center justify-center w-10 h-10 rounded-full border-2 shadow-sm" style={{ borderColor: ratingColor, background: `${ratingColor}18` }}>
-                                <span className="text-sm font-black leading-none" style={{ color: ratingColor }}>{r.rating}</span>
-                                <span className="text-[8px] font-semibold text-white/30 leading-none">/10</span>
-                              </div>
-                            ) : (
-                              <div className="shrink-0 w-10 h-10 rounded-full border border-white/15 bg-white/5 flex items-center justify-center">
-                                <span className="text-[8px] text-white/40 font-bold text-center leading-tight">N/A</span>
-                              </div>
+
+                            {r.rating !== null && (
+                              <span
+                                style={{
+                                  padding: '3px 9px',
+                                  borderRadius: '999px',
+                                  backgroundColor: 'rgba(225, 29, 46, 0.16)',
+                                  border: '1px solid rgba(225, 29, 46, 0.45)',
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  color: '#ffffff',
+                                  flexShrink: 0
+                                }}
+                              >
+                                {r.rating}/10
+                              </span>
                             )}
                           </div>
-                          {r.rating !== null && (
-                            <div className="flex gap-0.5 mb-2">
-                              {Array.from({length:10}).map((_,i) => (
-                                <span key={i} className={`text-[10px] ${i < r.rating! ? 'text-[#ffd60a]' : 'text-white/15'}`}>★</span>
-                              ))}
-                            </div>
-                          )}
-                          <p className="text-xs text-white/75 leading-relaxed line-clamp-5">{r.content}</p>
-                        </div>
-                        <div className="mt-3 pt-2.5 border-t border-white/8 flex items-center justify-between">
-                          <a href={r.url} target="_blank" rel="noopener noreferrer"
-                            className="flex items-center gap-1.5 text-[10px] font-bold hover:underline transition"
-                            style={{ color: sm.color }}
+
+                          <p
+                            style={{
+                              fontSize: '13px',
+                              lineHeight: 1.55,
+                              color: 'var(--cx-text-secondary)',
+                              display: '-webkit-box',
+                              WebkitLineClamp: 5,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden'
+                            }}
                           >
-                            <span className="w-1.5 h-1.5 rounded-full" style={{ background: sm.dot }} />
-                            Lihat di {sm.label} →
-                          </a>
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold border inline-flex items-center gap-1" style={{ color: sm.color, borderColor: `${sm.dot}40`, background: sm.bg }}>
-                            <span>{sm.icon}</span>
-                            <span>{sm.label}</span>
-                          </span>
+                            {r.content}
+                          </p>
                         </div>
-                      </div>
+
+                        <div
+                          style={{
+                            marginTop: '14px',
+                            paddingTop: '10px',
+                            borderTop: '1px solid rgba(255, 255, 255, 0.07)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between'
+                          }}
+                        >
+                          <a
+                            href={r.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--cx-accent-bright)' }}
+                          >
+                            Sumber: {r.source}
+                          </a>
+                        </div>
+                      </article>
                     );
                   })}
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center h-48 rounded-2xl border border-white/8 text-center px-6" style={{ background: 'rgba(28,28,30,0.7)' }}>
-                  <p className="text-3xl mb-3">🎬</p>
-                  <p className="text-sm font-semibold text-white/60 mb-1">Belum ada ulasan dari TMDB</p>
-                  <p className="text-xs text-white/35">Jadilah yang pertama menulis ulasan di form sebelah kiri</p>
+                <div
+                  style={{
+                    padding: '44px 24px',
+                    borderRadius: '12px',
+                    backgroundColor: '#12111c',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    textAlign: 'center'
+                  }}
+                >
+                  <p style={{ fontSize: '15px', fontWeight: 700, color: '#ffffff' }}>
+                    Belum ada ulasan eksternal
+                  </p>
+                  <p style={{ marginTop: '6px', fontSize: '13px', color: 'var(--cx-text-muted)' }}>
+                    Tulis ulasan pertama Anda melalui formulir di sebelah kiri.
+                  </p>
                 </div>
               )}
             </div>
           </div>
         </section>
       </div>
-
-      {/* ====================================================================
-          Informasi & Spesifikasi Film (Apple TV+ Editorial Spec Sheet)
-          ==================================================================== */}
-      <section className="py-12 px-4 sm:px-6 lg:px-10 border-t border-white/8 bg-[#0a0a0c]">
-        <div className="max-w-[1440px] mx-auto">
-          {/* Section Header */}
-          <div className="mb-8 flex items-end justify-between flex-wrap gap-4 pb-4 border-b border-white/8">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-white/40 mb-1">
-                Spesifikasi Teknis
-              </div>
-              <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                Informasi {item.type === 'series' ? 'Series' : 'Film'}
-              </h3>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-semibold text-white/80">
-                <img src="/apple-tv-assets/MetadataBadge_4k.svg" alt="4K" className="h-3.5 w-auto" />
-                <span className="text-white/30">·</span>
-                <img src="/apple-tv-assets/MetadataBadge_DolbyVision.svg" alt="Dolby Vision" className="h-3.5 w-auto" />
-                <span className="text-white/30">·</span>
-                <img src="/apple-tv-assets/MetadataBadge_DolbyAtmos.svg" alt="Dolby Atmos" className="h-3.5 w-auto" />
-              </span>
-            </div>
-          </div>
-
-          {/* 2-Column Responsive Editorial Specs Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 text-xs sm:text-sm">
-            {/* Column 1: Produksi & Tata Suara */}
-            <div className="space-y-6">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                  Produksi & Klasifikasi
-                </h4>
-                <dl className="divide-y divide-white/6 rounded-xl bg-white/[0.02] border border-white/8 px-4 sm:px-5">
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-white/45 font-medium">Studio / Network</dt>
-                    <dd className="text-white font-semibold text-right">{item.network || 'Universal Pictures'}</dd>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-white/45 font-medium">Tahun Rilis</dt>
-                    <dd className="text-white font-semibold">{item.year}</dd>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-white/45 font-medium">Durasi Tayang</dt>
-                    <dd className="text-white font-semibold">
-                      {item.type === 'series'
-                        ? `${item.seasons?.length || 1} Musim (${item.runtime || 45} mnt/ep)`
-                        : `${Math.floor(item.runtime / 60)}j ${item.runtime % 60}m`}
-                    </dd>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-white/45 font-medium">Klasifikasi Usia</dt>
-                    <dd className="flex items-center gap-2">
-                      <img
-                        src={
-                          item.type === 'series'
-                            ? '/apple-tv-assets/MetadataBadge_TV-MA.svg'
-                            : '/apple-tv-assets/MetadataBadge_PG-13.svg'
-                        }
-                        alt="Rating"
-                        className="h-4 w-auto"
-                      />
-                      <span className="text-xs text-white/70 font-medium">
-                        {item.type === 'series' ? 'Dewasa (17+)' : 'Bimbingan Orang Tua (13+)'}
-                      </span>
-                    </dd>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-white/45 font-medium">Negara Asal</dt>
-                    <dd className="text-white font-semibold">{item.country || 'United States'}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Format Audio
-                </h4>
-                <dl className="divide-y divide-white/6 rounded-xl bg-white/[0.02] border border-white/8 px-4 sm:px-5">
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-white/45 font-medium">Trek Suara Asli</dt>
-                    <dd className="text-white font-semibold">
-                      {item.originalLanguage === 'id' ? 'Bahasa Indonesia' : 'English (Original Mix)'}
-                    </dd>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-white/45 font-medium">Tata Suara</dt>
-                    <dd className="text-white/90 font-medium text-right">
-                      Dolby Atmos, 5.1 Surround, Stereo AAC
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-
-            {/* Column 2: Teks Bahasa & Aksesibilitas */}
-            <div className="space-y-6">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-                  Teks Terjemahan (Subtitles)
-                </h4>
-                <div className="rounded-xl bg-white/[0.02] border border-white/8 p-4 sm:p-5">
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-400">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      Bahasa Indonesia (Resmi)
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold text-white/80">
-                      English (CC / SDH)
-                    </span>
-                  </div>
-                  <p className="text-xs text-white/50 leading-relaxed">
-                    Sinkronisasi teks subtitle otomatis tersedia pada seluruh server tayang, serta mendukung unggah berkas teks kustom (.srt / .vtt) langsung melalui menu setelan di pemutar video.
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-white/50 mb-3 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
-                  Fitur Aksesibilitas Resmi
-                </h4>
-                <div className="divide-y divide-white/6 rounded-xl bg-white/[0.02] border border-white/8 px-4 sm:px-5">
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5">
-                      <img src="/apple-tv-assets/MetadataBadge_CC.svg" alt="CC" className="h-4 w-auto" />
-                      <span className="text-xs font-semibold text-white">Closed Captions</span>
-                    </div>
-                    <span className="text-xs font-medium text-emerald-400/90 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      Tersedia
-                    </span>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5">
-                      <img src="/apple-tv-assets/MetadataBadge_SDH.svg" alt="SDH" className="h-4 w-auto" />
-                      <span className="text-xs font-semibold text-white">Subtitles for Deaf & Hard of Hearing</span>
-                    </div>
-                    <span className="text-xs font-medium text-emerald-400/90 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      Tersedia
-                    </span>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5">
-                      <img src="/apple-tv-assets/MetadataBadge_AD.svg" alt="AD" className="h-4 w-auto" />
-                      <span className="text-xs font-semibold text-white">Audio Descriptions (AD)</span>
-                    </div>
-                    <span className="text-xs font-medium text-white/45">
-                      Perangkat Kompatibel
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

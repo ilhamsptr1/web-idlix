@@ -8,94 +8,111 @@ import { useApp } from '@/context/AppContext';
 import ContentCard from '@/components/ContentCard';
 
 const TAB_LABELS: Record<string, string> = {
-  recent: 'Watchlist',
-  movies: 'Film',
-  series: 'Series',
-  downloaded: 'Diunduh',
-  favourites: 'Favorit',
+  recent: 'My List',
+  movies: 'Movies',
+  series: 'TV Shows',
+  downloaded: 'Saved Offline',
+  favourites: 'Favorites'
 };
 
-const EMPTY_CONFIGS: Record<string, { icon: string; title: string; desc: string; cta?: string; ctaHref?: string }> = {
+const EMPTY_CONFIGS: Record<
+  string,
+  { title: string; desc: string; cta: string; ctaHref: string }
+> = {
   recent: {
-    icon: '📋',
-    title: 'Watchlist Masih Kosong',
-    desc: 'Tambahkan film atau series ke watchlist agar mudah ditemukan kembali. Klik ikon + pada kartu konten mana saja.',
-    cta: 'Jelajahi Film & Series',
-    ctaHref: '/',
+    title: 'Daftar tontonan masih kosong',
+    desc: 'Simpan film atau serial favorit Anda dengan menekan tombol + pada poster atau tombol My List di halaman detail.',
+    cta: 'Browse Movies',
+    ctaHref: '/movie'
   },
   movies: {
-    icon: '🎬',
-    title: 'Belum Ada Film di Library',
-    desc: 'Film yang kamu tandai sebagai ditonton atau diunduh akan muncul di sini.',
-    cta: 'Temukan Film Terbaru',
-    ctaHref: '/movie',
+    title: 'Belum ada film tersimpan',
+    desc: 'Film yang Anda tambahkan ke daftar tontonan atau favorit akan muncul di sini.',
+    cta: 'Lihat Semua Film',
+    ctaHref: '/movie'
   },
   series: {
-    icon: '📺',
-    title: 'Belum Ada Series di Library',
-    desc: 'Series yang kamu tambahkan ke watchlist atau sedang kamu tonton akan muncul di sini.',
-    cta: 'Jelajahi Series & Anime',
-    ctaHref: '/series',
+    title: 'Belum ada serial tersimpan',
+    desc: 'Serial TV, K-Drama, dan anime yang Anda simpan akan muncul di sini.',
+    cta: 'Lihat Semua Series',
+    ctaHref: '/series'
   },
   downloaded: {
-    icon: '⬇️',
-    title: 'Belum Ada Video Diunduh',
-    desc: 'Film dan series yang kamu unduh untuk ditonton secara offline akan muncul di sini. Klik tombol Unduh pada halaman detail konten.',
-    cta: 'Mulai Mengunduh',
-    ctaHref: '/',
+    title: 'Belum ada judul tersimpan offline',
+    desc: 'Simpan judul pilihan Anda untuk akses cepat dari daftar perangkat ini.',
+    cta: 'Kembali ke Beranda',
+    ctaHref: '/'
   },
   favourites: {
-    icon: '♥',
-    title: 'Belum Ada Favorit',
-    desc: 'Tandai film dan series favoritmu agar mudah ditemukan. Klik ikon ♡ pada halaman detail konten.',
-    cta: 'Cari Konten Favorit',
-    ctaHref: '/',
-  },
+    title: 'Belum ada judul favorit',
+    desc: 'Tandai film atau serial favorit Anda dari halaman detail tayangan.',
+    cta: 'Jelajahi Kategori',
+    ctaHref: '/genre'
+  }
 };
 
-function EmptyState({ tab, allLibraryItems }: { tab: string; allLibraryItems: CatalogItem[] }) {
+function EmptyState({ tab }: { tab: string }) {
   const cfg = EMPTY_CONFIGS[tab] || EMPTY_CONFIGS.recent;
-  const hasOtherItems = allLibraryItems.length > 0;
 
   return (
-    <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-      <div className="w-24 h-24 rounded-3xl bg-white/5 border border-white/10 flex items-center justify-center text-4xl mb-6 shadow-inner">
-        {cfg.icon}
-      </div>
-      <h2 className="text-xl sm:text-2xl font-bold text-white mb-2">{cfg.title}</h2>
-      <p className="text-sm text-white/55 max-w-sm leading-relaxed mb-6">{cfg.desc}</p>
-      {cfg.cta && cfg.ctaHref && (
-        <Link
-          href={cfg.ctaHref}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0a84ff] hover:bg-[#0071e3] text-white text-sm font-bold transition shadow-lg"
+    <div
+      style={{
+        padding: '64px 24px',
+        borderRadius: '14px',
+        backgroundColor: '#12111c',
+        border: '1px solid rgba(255, 255, 255, 0.08)',
+        textAlign: 'center',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center'
+      }}
+    >
+      <div
+        style={{
+          width: '64px',
+          height: '64px',
+          borderRadius: '16px',
+          backgroundColor: '#181725',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          display: 'grid',
+          placeItems: 'center',
+          marginBottom: '18px',
+          color: 'var(--cx-accent-bright)'
+        }}
+      >
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
         >
-          <span>▶</span>
-          <span>{cfg.cta}</span>
-        </Link>
-      )}
-
-      {/* Jika tab ini kosong tapi ada item di tab lain, tampilkan saran */}
-      {hasOtherItems && tab === 'recent' && (
-        <div className="mt-8 pt-6 border-t border-white/10 w-full max-w-md">
-          <p className="text-xs text-white/40 mb-3 uppercase tracking-wider font-semibold">Ada di Library</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            {[
-              { label: 'Film', href: '/watchlist?tab=movies' },
-              { label: 'Series', href: '/watchlist?tab=series' },
-              { label: 'Diunduh', href: '/watchlist?tab=downloaded' },
-              { label: 'Favorit', href: '/watchlist?tab=favourites' },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="px-3.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 text-white/70 hover:text-white text-xs font-semibold transition border border-white/10"
-              >
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+          <path d="M6 4h12v17l-6-4-6 4z" />
+        </svg>
+      </div>
+      <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#ffffff' }}>{cfg.title}</h2>
+      <p
+        style={{
+          marginTop: '8px',
+          maxWidth: '420px',
+          fontSize: '13.5px',
+          lineHeight: 1.6,
+          color: 'var(--cx-text-muted)'
+        }}
+      >
+        {cfg.desc}
+      </p>
+      <Link
+        href={cfg.ctaHref}
+        className="cx-btn-play"
+        style={{ marginTop: '22px' }}
+      >
+        <span>{cfg.cta}</span>
+      </Link>
     </div>
   );
 }
@@ -105,9 +122,11 @@ function LibraryContent() {
   const router = useRouter();
   const urlTab = searchParams?.get('tab') || '';
 
-  const { watchlist, favourites, downloadedSlugs, watchedSlugs, seriesLastWatched, getSeriesEpisode } = useApp();
+  const { watchlist, favourites, downloadedSlugs, watchedSlugs, seriesLastWatched } = useApp();
   const [activeTab, setActiveTab] = useState<'recent' | 'movies' | 'series' | 'downloaded' | 'favourites'>('recent');
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (urlTab === 'movies') setActiveTab('movies');
@@ -117,21 +136,35 @@ function LibraryContent() {
     else setActiveTab('recent');
   }, [urlTab]);
 
-  const allLibrarySlugs = Array.from(new Set([...watchlist, ...downloadedSlugs, ...favourites, ...watchedSlugs]));
+  const allLibrarySlugs = Array.from(
+    new Set([...watchlist, ...downloadedSlugs, ...favourites, ...watchedSlugs])
+  );
 
-  useEffect(() => {
+  const fetchLibraryItems = () => {
     if (allLibrarySlugs.length === 0) {
       setCatalog([]);
+      setLoading(false);
+      setLoadError(null);
       return;
     }
-    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
     fetch(`/api/catalog?slugs=${encodeURIComponent(allLibrarySlugs.join(','))}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled && Array.isArray(d.items)) setCatalog(d.items);
+      .then((r) => {
+        if (!r.ok) throw new Error('Gagal memuat daftar');
+        return r.json();
       })
-      .catch(() => {});
-    return () => { cancelled = true; };
+      .then((d) => {
+        if (Array.isArray(d.items)) setCatalog(d.items);
+      })
+      .catch(() => {
+        setLoadError('Tidak dapat memuat detail daftar tontonan saat ini.');
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchLibraryItems();
   }, [allLibrarySlugs.join(',')]);
 
   const allLibraryItems = catalog.filter((x) => allLibrarySlugs.includes(x.slug));
@@ -151,118 +184,221 @@ function LibraryContent() {
 
   const tabs = [
     { id: 'recent', label: TAB_LABELS.recent, count: watchlist.length, href: '/watchlist' },
-    { id: 'movies', label: TAB_LABELS.movies, count: allLibraryItems.filter((x) => x.type === 'movie').length, href: '/watchlist?tab=movies' },
-    { id: 'series', label: TAB_LABELS.series, count: allLibraryItems.filter((x) => x.type === 'series').length, href: '/watchlist?tab=series' },
-    { id: 'downloaded', label: TAB_LABELS.downloaded, count: downloadedSlugs.length, href: '/watchlist?tab=downloaded' },
-    { id: 'favourites', label: TAB_LABELS.favourites, count: favourites.length, href: '/watchlist?tab=favourites' },
+    {
+      id: 'movies',
+      label: TAB_LABELS.movies,
+      count: allLibraryItems.filter((x) => x.type === 'movie').length,
+      href: '/watchlist?tab=movies'
+    },
+    {
+      id: 'series',
+      label: TAB_LABELS.series,
+      count: allLibraryItems.filter((x) => x.type === 'series').length,
+      href: '/watchlist?tab=series'
+    },
+    {
+      id: 'downloaded',
+      label: TAB_LABELS.downloaded,
+      count: downloadedSlugs.length,
+      href: '/watchlist?tab=downloaded'
+    },
+    {
+      id: 'favourites',
+      label: TAB_LABELS.favourites,
+      count: favourites.length,
+      href: '/watchlist?tab=favourites'
+    }
   ] as const;
 
-  const totalInLibrary = allLibrarySlugs.length;
-  const resumableSeries = Object.entries(seriesLastWatched || {}).slice(0, 3);
+  const resumableSeries = Object.entries(seriesLastWatched || {}).slice(0, 4);
 
   return (
-    <div className="py-10 px-6 lg:px-10 max-w-[1440px] mx-auto bg-black text-white min-h-svh">
-
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-8 pb-6 border-b border-white/10">
-        <div>
-          <div className="flex items-center gap-2.5 mb-1">
-            <img src="/imovie-logo.png" alt="IMovie" className="h-5 w-auto" />
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Library Saya
+    <div
+      className="min-h-svh"
+      style={{
+        backgroundColor: 'var(--cx-bg)',
+        color: 'var(--cx-text)',
+        paddingTop: '104px',
+        paddingBottom: '68px'
+      }}
+    >
+      <div className="cx-container">
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            gap: '16px',
+            marginBottom: '28px',
+            paddingBottom: '20px',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)'
+          }}
+        >
+          <div>
+            <h1
+              className="font-display uppercase text-white"
+              style={{ fontSize: 'clamp(2.4rem, 5vw, 4rem)', lineHeight: 0.95 }}
+            >
+              My List
             </h1>
+            <p style={{ marginTop: '8px', fontSize: '13.5px', color: 'var(--cx-text-muted)' }}>
+              Koleksi film, serial, dan riwayat episode yang Anda simpan ({allLibrarySlugs.length} judul).
+            </p>
           </div>
-          <p className="text-xs sm:text-sm text-white/50 mt-0.5">
-            Watchlist, unduhan offline, dan favorit tersimpan di sini.
-          </p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-white/40">
-          <span className="px-2.5 py-1 rounded-lg bg-white/8 border border-white/10 font-semibold text-white/60">
-            {totalInLibrary} judul
-          </span>
-        </div>
-      </div>
 
-      {/* Lanjutkan Menonton (Resume Series) */}
-      {resumableSeries.length > 0 && (
-        <div className="mb-8">
-          <h2 className="text-sm font-bold text-white/60 uppercase tracking-wider mb-3">Lanjutkan Menonton</h2>
-          <div className="flex flex-wrap gap-3">
-            {resumableSeries.map(([slug, info]) => {
-              const item = catalog.find((c) => c.slug === slug);
-              return (
-                <Link
-                  key={slug}
-                  href={`/series/${slug}?s=${info.season}&e=${info.episode}&play=1`}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition group"
-                >
-                  {item?.poster && (
-                    <img src={item.poster} alt={item.title} className="w-10 h-14 rounded-lg object-cover shrink-0" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-white truncate group-hover:text-[#47a1ff] transition">
-                      {item?.title || slug}
-                    </p>
-                    <p className="text-xs text-white/50 mt-0.5">
-                      Lanjut S{info.season}:E{info.episode}
-                    </p>
-                    <div className="mt-1.5 flex items-center gap-1.5">
-                      <span className="w-4 h-4 rounded-full bg-[#0a84ff] flex items-center justify-center text-white text-[8px]">▶</span>
-                      <span className="text-[10px] text-[#47a1ff] font-semibold">Putar Sekarang</span>
+        {/* Resume Series Strip */}
+        {resumableSeries.length > 0 && (
+          <section aria-label="Lanjutkan menonton serial" style={{ marginBottom: '32px' }}>
+            <div className="cx-row-head" style={{ marginBottom: '12px' }}>
+              <h2 className="cx-sec-heading" style={{ fontSize: '1.15rem' }}>
+                <span className="cx-accent-bar" aria-hidden="true" />
+                <span>Continue Series</span>
+              </h2>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+              {resumableSeries.map(([slug, info]) => {
+                const item = catalog.find((c) => c.slug === slug);
+                return (
+                  <Link
+                    key={slug}
+                    href={`/series/${slug}?s=${info.season}&e=${info.episode}&play=1`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      backgroundColor: '#12111c',
+                      border: '1px solid var(--cx-control-border)',
+                      textDecoration: 'none'
+                    }}
+                  >
+                    {item?.poster && (
+                      <img
+                        src={item.poster}
+                        alt={item.title}
+                        width={40}
+                        height={58}
+                        style={{ width: '40px', height: '58px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0 }}
+                      />
+                    )}
+                    <div>
+                      <p style={{ fontSize: '13.5px', fontWeight: 700, color: '#ffffff' }}>
+                        {item?.title || slug}
+                      </p>
+                      <p style={{ marginTop: '2px', fontSize: '12px', color: 'var(--cx-accent-bright)', fontWeight: 600 }}>
+                        Play S{info.season}:E{info.episode}
+                      </p>
                     </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      )}
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
-      {/* Tab Navigation */}
-      <div className="flex flex-wrap gap-2 mb-6">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => {
-              setActiveTab(t.id);
-              router.push(t.href);
+        {/* Filter Tabs */}
+        <div role="tablist" aria-label="Kategori daftar saya" className="cx-chip-row" style={{ marginBottom: '26px' }}>
+          {tabs.map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setActiveTab(t.id);
+                  router.push(t.href);
+                }}
+                className={`cx-chip ${active ? 'cx-chip--active' : ''}`}
+                style={{ gap: '8px' }}
+              >
+                <span>{t.label}</span>
+                {t.count > 0 && (
+                  <span
+                    style={{
+                      padding: '1px 7px',
+                      borderRadius: '999px',
+                      backgroundColor: active ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.1)',
+                      fontSize: '11px',
+                      fontWeight: 700
+                    }}
+                  >
+                    {t.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {loadError ? (
+          <div
+            role="alert"
+            style={{
+              padding: '24px',
+              borderRadius: '12px',
+              backgroundColor: '#12111c',
+              border: '1px solid rgba(225, 29, 46, 0.45)',
+              textAlign: 'center'
             }}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition border ${
-              activeTab === t.id
-                ? 'bg-[#0a84ff] text-white border-[#0a84ff] shadow-[0_0_12px_rgba(10,132,255,0.4)]'
-                : 'bg-[#1c1c1e] hover:bg-[#2c2c2e] text-white/70 border-white/10'
-            }`}
           >
-            <span>{t.label}</span>
-            {t.count > 0 && (
-              <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
-                activeTab === t.id ? 'bg-white/20 text-white' : 'bg-white/10 text-white/50'
-              }`}>
-                {t.count}
-              </span>
-            )}
-          </button>
-        ))}
+            <p style={{ fontSize: '14px', fontWeight: 600, color: '#ffffff' }}>{loadError}</p>
+            <button
+              type="button"
+              onClick={fetchLibraryItems}
+              className="cx-chip cx-chip--active"
+              style={{ marginTop: '12px' }}
+            >
+              Coba Lagi
+            </button>
+          </div>
+        ) : loading ? (
+          <div role="status" className="cx-poster-grid">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                style={{
+                  aspectRatio: '2 / 3',
+                  borderRadius: '10px',
+                  backgroundColor: '#181725',
+                  border: '1px solid rgba(255, 255, 255, 0.07)'
+                }}
+              />
+            ))}
+          </div>
+        ) : displayedItems.length === 0 ? (
+          <EmptyState tab={activeTab} />
+        ) : (
+          <div className="cx-poster-grid">
+            {displayedItems.map((item) => (
+              <ContentCard key={item.slug} item={item} variant="poster" widthClass="w-full" />
+            ))}
+          </div>
+        )}
       </div>
-
-      {/* Content */}
-      {displayedItems.length === 0 ? (
-        <EmptyState tab={activeTab} allLibraryItems={allLibraryItems} />
-      ) : (
-        <div className="atv-catalog-grid">
-          {displayedItems.map((it) => (
-            <ContentCard key={it.slug} item={it} widthClass="w-full" />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
 
 export default function WatchlistPage() {
   return (
-    <Suspense fallback={<div className="min-h-svh bg-black" />}>
+    <Suspense
+      fallback={
+        <div
+          role="status"
+          className="min-h-svh"
+          style={{ backgroundColor: '#0a0912', paddingTop: '108px' }}
+        >
+          <div className="cx-container">
+            <p style={{ fontSize: '14px', color: '#a1a1aa' }}>Memuat daftar tontonan...</p>
+          </div>
+        </div>
+      }
+    >
       <LibraryContent />
     </Suspense>
   );

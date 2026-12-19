@@ -2,21 +2,109 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 
+const HOT_NOW_LINKS = [
+  { num: '01', label: 'Film Indonesia', href: '/country/indonesia' },
+  { num: '02', label: 'K-Drama & Korea', href: '/country/south-korea' },
+  { num: '03', label: 'Anime & Jepang', href: '/country/japan' },
+  { num: '04', label: 'Top Rated IMDb', href: '/trending' },
+  { num: '05', label: 'Koleksi Pilihan', href: '/featured' },
+  { num: '06', label: 'Nobar (Watch Party)', href: '/watch-party' }
+];
+
+const MOVIE_GENRES = [
+  { label: 'Action', href: '/genre/action', icon: 'bolt' },
+  { label: 'Comedy', href: '/genre/comedy', icon: 'smile' },
+  { label: 'Romance', href: '/genre/romance', icon: 'heart' },
+  { label: 'Horror', href: '/genre/horror', icon: 'ghost' },
+  { label: 'Drama', href: '/genre/drama', icon: 'mask' },
+  { label: 'Thriller', href: '/genre/thriller', icon: 'alert' },
+  { label: 'Sci-Fi', href: '/genre/sci-fi', icon: 'planet' },
+  { label: 'Animation', href: '/genre/animation', icon: 'spark' }
+];
+
+const SERIES_GENRES = [
+  { label: 'Drama Series', href: '/series', icon: 'mask' },
+  { label: 'Action & Adventure', href: '/genre/adventure', icon: 'bolt' },
+  { label: 'Comedy', href: '/genre/comedy', icon: 'smile' },
+  { label: 'Crime', href: '/genre/crime', icon: 'shield' },
+  { label: 'Fantasy & Sci-Fi', href: '/genre/fantasy', icon: 'planet' },
+  { label: 'Mystery', href: '/genre/mystery', icon: 'lens' },
+  { label: 'Animation', href: '/genre/animation', icon: 'spark' },
+  { label: 'K-Drama', href: '/country/south-korea', icon: 'heart' }
+];
+
+function GenreGlyph({ kind }: { kind: string }) {
+  switch (kind) {
+    case 'bolt':
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M13 2 3 14h8l-1 8 10-12h-8z" />
+        </svg>
+      );
+    case 'heart':
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+        </svg>
+      );
+    case 'ghost':
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z" />
+        </svg>
+      );
+    case 'alert':
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4m0 4h.01" />
+        </svg>
+      );
+    case 'planet':
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="7" />
+          <path d="M3 15c3.5 1.5 14.5-2.5 18-6" />
+        </svg>
+      );
+    case 'shield':
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      );
+    case 'lens':
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+      );
+    case 'smile':
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
+        </svg>
+      );
+    default:
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="M7 8h10M7 12h6" />
+        </svg>
+      );
+  }
+}
+
 export default function SiteHeader() {
-  const pathname = usePathname();
+  const pathname = usePathname() || '/';
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const currentTab = searchParams?.get('tab') || '';
 
   const {
-    user,
-    logout,
-    claimDailyCoins,
     watchlist,
-    favourites,
     downloadedSlugs,
     recentSearches,
     addRecentSearch,
@@ -27,1496 +115,940 @@ export default function SiteHeader() {
     resetAppSettings,
     settingsModalOpen,
     setSettingsModalOpen,
-    sidebarCollapsed,
-    setSidebarCollapsed,
     searchOpen,
     setSearchOpen,
     trailerModal,
     closeTrailer,
     toastMessage,
-    showToast,
-    locale,
-    setLocale
+    showToast
   } = useApp();
 
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [genreFlyoutOpen, setGenreFlyoutOpen] = useState(false);
-  const [pendingRoute, setPendingRoute] = useState<string | null>(null);
-  const [settingsTab, setSettingsTab] = useState<'general' | 'playback' | 'files' | 'restrictions' | 'advanced'>('general');
+  const [scrolled, setScrolled] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'general' | 'playback' | 'files' | 'advanced'>('general');
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [searching, setSearching] = useState(false);
-  const searchContainerRef = useRef<HTMLDivElement | null>(null);
-  const searchFlyoutRef = useRef<HTMLDivElement | null>(null);
+
+  const browseWrapRef = useRef<HTMLDivElement | null>(null);
+  const searchWrapRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // On movie/series detail routes, hide top navbar at scroll top so the floating Back/Mute controls sit cleanly on the stage.
+  const isDetailStageRoute = /^\/(movie|series)\/[^/]+/.test(pathname);
+  const hideHeaderAtTop = isDetailStageRoute && !scrolled && !browseOpen && !searchFocused && !mobileMenuOpen;
 
   useEffect(() => {
-    setPendingRoute(null);
-    setMobileDrawerOpen(false);
-    setAccountOpen(false);
-    setSearchFocused(false);
-    setGenreFlyoutOpen(false);
-  }, [pathname, currentTab]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      const insideInput = searchContainerRef.current?.contains(target);
-      const insideFlyout = searchFlyoutRef.current?.contains(target);
-      if (!insideInput && !insideFlyout) {
-        setSearchFocused(false);
-      }
+    const onScroll = () => {
+      setScrolled(window.scrollY > 28);
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {
-    if (!searchFocused && !searchOpen && !searchQuery.trim()) return;
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
+
+  useEffect(() => {
+    setBrowseOpen(false);
+    setMobileMenuOpen(false);
+    setSearchFocused(false);
+    setSearchOpen(false);
+  }, [pathname, setSearchOpen]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Esc') {
+        setBrowseOpen(false);
+        setSearchFocused(false);
+        setSearchOpen(false);
+        setMobileMenuOpen(false);
+        setSettingsModalOpen(false);
+        closeTrailer();
+        return;
+      }
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target as HTMLElement)?.isContentEditable;
+      if (e.key === '/' && !isEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        if (window.innerWidth >= 860 && searchInputRef.current) {
+          searchInputRef.current.focus();
+          setSearchFocused(true);
+        } else {
+          setSearchOpen(true);
+          setTimeout(() => mobileSearchInputRef.current?.focus(), 60);
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [setSearchOpen, setSettingsModalOpen, closeTrailer]);
+
+  useEffect(() => {
+    const onClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (browseWrapRef.current && !browseWrapRef.current.contains(target)) {
+        setBrowseOpen(false);
+      }
+      if (searchWrapRef.current && !searchWrapRef.current.contains(target)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
     let cancelled = false;
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`);
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
         if (res.ok && !cancelled) {
           const data = await res.json();
-          setSearchResults(data.results || []);
+          setSearchResults(Array.isArray(data.results) ? data.results.slice(0, 10) : []);
         }
       } catch {
-        // ignore
+        if (!cancelled) setSearchResults([]);
+      } finally {
+        if (!cancelled) setSearching(false);
       }
-      if (!cancelled) setSearching(false);
     }, 180);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, searchFocused, searchOpen]);
+  }, [searchQuery]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) return;
+    addRecentSearch(q);
+    if (searchResults.length > 0) {
+      const first = searchResults[0];
+      setSearchFocused(false);
+      setSearchOpen(false);
+      router.push(`/${first.type === 'series' ? 'series' : 'movie'}/${first.slug}`);
+    } else {
+      setSearchFocused(false);
+      setSearchOpen(false);
+      router.push(`/movie`);
+    }
+  };
+
+  const handleInstallOrSettings = async () => {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        setDeferredInstallPrompt(null);
+      } catch {
+        setSettingsModalOpen(true);
+      }
+    } else {
+      setSettingsModalOpen(true);
+    }
+  };
 
   const getEmbedYoutube = (url: string) => {
     const m = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
     return m ? `https://www.youtube.com/embed/${m[1]}?autoplay=1` : url;
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      addRecentSearch(searchQuery.trim());
-    }
-    if (searchResults.length > 0) {
-      const first = searchResults[0];
-      setSearchFocused(false);
-      setSearchOpen(false);
-      router.push(`/${first.type === 'series' ? 'series' : 'movie'}/${first.slug}`);
-    } else if (searchQuery.trim()) {
-      setSearchFocused(false);
-      router.push(`/movie`);
-    }
-  };
+  const isHome = pathname === '/';
+  const isMovies = pathname === '/movie';
+  const isSeries = pathname === '/series';
+  const isCategory = pathname.startsWith('/genre') || pathname.startsWith('/country') || pathname.startsWith('/network');
+  const isMyList = pathname.startsWith('/watchlist');
 
-  const primaryNav = [
-    {
-      href: '/',
-      label: 'Home',
-      exact: true,
-      icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z" />
-        </svg>
-      )
-    },
-    {
-      href: '/movie',
-      label: 'Film',
-      icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="2" y="4" width="20" height="16" rx="2" />
-          <path d="M2 8h20M2 16h20M6 4v16M18 4v16" />
-        </svg>
-      )
-    },
-    {
-      href: '/series',
-      label: 'Series',
-      icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="2" y="6" width="20" height="14" rx="2" />
-          <path d="M8 2l4 4 4-4" />
-        </svg>
-      )
-    },
-    {
-      href: '/year',
-      label: 'Koleksi Era',
-      badge: '90s-2025',
-      icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="3" y="4" width="18" height="17" rx="2" />
-          <path d="M16 2v4M8 2v4M3 10h18" />
-        </svg>
-      )
-    },
-    {
-      href: '/trending',
-      label: 'Top IMDb',
-      icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-        </svg>
-      )
-    },
-    {
-      href: '/watchlist',
-      label: 'Watchlist',
-      count: watchlist.length,
-      icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-        </svg>
-      )
-    }
-  ];
-
-  const genreQuickLinks = [
-    { slug: 'action', label: 'Action' },
-    { slug: 'science-fiction', label: 'Sci-Fi' },
-    { slug: 'horror', label: 'Horror' },
-    { slug: 'comedy', label: 'Comedy' },
-    { slug: 'drama', label: 'Drama' },
-    { slug: 'animation', label: 'Anime' }
-  ];
-
-  const flyoutLeftStyle = {
-    left: sidebarCollapsed ? '80px' : '268px'
-  };
-
-  return (
-    <>
-      {/* ====================================================================
-          Windows 11 WinUI 3 Left Navigation Sidebar (IMovie Web)
-          ==================================================================== */}
-      <aside
-        className={`atv-win-sidebar ${sidebarCollapsed ? 'atv-win-sidebar--collapsed' : ''}`}
-        aria-label="IMovie Windows Navigation Sidebar"
-      >
-        {/* Sidebar Brand & Window Controls */}
-        <div className="atv-win-titlebar flex items-center justify-between px-3 py-3">
-          {sidebarCollapsed ? (
-            <button
-              type="button"
-              data-testid="sidebar-toggle-btn"
-              onClick={() => setSidebarCollapsed(false)}
-              className="atv-win-icon-btn mx-auto"
-              style={{ width: '44px', height: '36px' }}
-              title="Buka Navigasi Sidebar"
-              aria-label="Expand Navigation Sidebar"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <path d="M9 4v16" />
-              </svg>
-            </button>
-          ) : (
-            <>
-              <Link href="/" className="flex items-center gap-2.5 group">
-                <img
-                  src="/imovie-logo.png"
-                  alt="IMovie"
-                  width={28}
-                  height={28}
-                  style={{ width: 28, height: 28 }}
-                  className="h-7 w-7 rounded-lg object-contain shadow-sm"
-                />
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold tracking-tight text-white group-hover:text-neutral-200 transition-colors leading-tight">
-                    IMovie
-                  </span>
-                  <span className="text-[10px] font-medium text-neutral-400 leading-tight">
-                    Streaming HD
-                  </span>
-                </div>
-              </Link>
-
-              <button
-                type="button"
-                data-testid="sidebar-toggle-btn"
-                onClick={() => setSidebarCollapsed(true)}
-                className="atv-win-icon-btn p-1.5 rounded-lg text-neutral-400 hover:text-white"
-                title="Tutup Sidebar"
-                aria-label="Collapse Navigation Sidebar"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="4" width="18" height="16" rx="2" />
-                  <path d="M9 4v16" />
-                </svg>
-              </button>
-            </>
-          )}
+  const renderSearchPanel = () => (
+    <div>
+      {searching ? (
+        <div className="px-3 py-4 text-xs" style={{ color: '#a1a1aa' }}>
+          Mencari &ldquo;{searchQuery}&rdquo;...
         </div>
-
-        {/* Sidebar_SearchAutoSuggestbox */}
-        <div ref={searchContainerRef} className="atv-win-search-wrap relative">
-          {sidebarCollapsed ? (
-            <button
-              type="button"
-              onClick={() => {
-                setGenreFlyoutOpen(false);
-                setSearchFocused((v) => !v);
-              }}
-              className={`atv-win-nav-item ${searchFocused ? 'atv-win-nav-item--active' : ''}`}
-              title="Cari Film & Series (Ctrl+K)"
-              aria-label="Cari Film & Series"
-            >
-              <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor">
-                <path d="M11.87 10.835q.027.022.051.047l3.864 3.863a.735.735 0 1 1-1.04 1.04l-3.863-3.864-.047-.051a6.667 6.667 0 1 1 1.035-1.035M6.667 12a5.333 5.333 0 1 0 0-10.667 5.333 5.333 0 0 0 0 10.667" />
-              </svg>
-            </button>
-          ) : (
-            <form onSubmit={handleSearchSubmit} className="atv-win-search-box">
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 16 16"
-                fill="currentColor"
-                className="text-white/50 shrink-0"
-              >
-                <path d="M11.87 10.835q.027.022.051.047l3.864 3.863a.735.735 0 1 1-1.04 1.04l-3.863-3.864-.047-.051a6.667 6.667 0 1 1 1.035-1.035M6.667 12a5.333 5.333 0 1 0 0-10.667 5.333 5.333 0 0 0 0 10.667" />
-              </svg>
-              <input
-                type="search"
-                value={searchQuery}
-                onFocus={() => setSearchFocused(true)}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setSearchFocused(true);
-                }}
-                placeholder="Cari film, series..."
-                aria-label="Search movies, TV shows, cast"
-                className="atv-win-search-input"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-white/45 hover:text-white text-xs cursor-pointer"
-                >
-                  ✕
-                </button>
-              ) : (
-                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold text-white/45 bg-white/[0.06] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] select-none">
-                  Ctrl+K
-                </kbd>
-              )}
-            </form>
-          )}
-        </div>
-
-        {/* Clean Main Navigation + Direct "By Genre" Bar */}
-        <nav className="atv-win-nav-scroll" aria-label="IMovie Main Navigation">
-          <div className="space-y-0.5">
-            {primaryNav.map((item) => {
-              const isTargetPending = pendingRoute === item.href;
-              const active = isTargetPending || (item.exact
-                ? pathname === item.href
-                : pathname === item.href || pathname.startsWith(item.href + '/'));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  prefetch={true}
-                  onMouseEnter={() => router.prefetch(item.href)}
-                  onClick={() => setPendingRoute(item.href)}
-                  title={sidebarCollapsed ? item.label : undefined}
-                  className={`atv-win-nav-item ${active ? 'atv-win-nav-item--active' : ''} ${
-                    isTargetPending ? 'ring-1 ring-[#0a84ff]/60 bg-white/[0.08]' : ''
-                  }`}
-                >
-                  <span className="shrink-0 text-white/90">{item.icon}</span>
-                  {!sidebarCollapsed ? (
-                    <>
-                      <span className="truncate">{item.label}</span>
-                      {isTargetPending ? (
-                        <span className="ml-auto w-2 h-2 rounded-full bg-[#0a84ff] animate-ping" />
-                      ) : (
-                        item.badge && (
-                          <span className="ml-auto px-2 py-0.5 rounded-full bg-white/[0.06] text-white/70 text-[10px] font-semibold border border-white/10 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.15)]">
-                            {item.badge}
-                          </span>
-                        )
-                      )}
-                      {typeof item.count === 'number' && item.count > 0 && !isTargetPending && (
-                        <span className="atv-win-badge">{item.count}</span>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {isTargetPending ? (
-                        <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-[#0a84ff] animate-ping" />
-                      ) : (
-                        typeof item.count === 'number' &&
-                        item.count > 0 && <span className="atv-win-mini-badge">{item.count}</span>
-                      )}
-                    </>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-
-          {/* ================================================================
-              BY GENRE SECTION (Direct & Neat in Expanded + Flyout in Collapsed)
-              ================================================================ */}
-          {sidebarCollapsed ? (
-            <>
-              <div className="atv-win-divider" />
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchFocused(false);
-                  setGenreFlyoutOpen((v) => !v);
-                }}
-                title="Pilih Berdasarkan Genre (By Genre)"
-                aria-label="By Genre"
-                className={`atv-win-nav-item ${
-                  pathname.startsWith('/genre') || genreFlyoutOpen ? 'atv-win-nav-item--active' : ''
-                }`}
-              >
-                <span className="shrink-0 text-white/90">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                  </svg>
-                </span>
-              </button>
-            </>
-          ) : (
-            <div className="mt-4 pt-3.5 border-t border-white/8">
-              <div className="flex items-center justify-between px-2 mb-2.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                  Kategori Genre
-                </span>
-                <Link
-                  href="/genre"
-                  className="text-[11px] font-medium text-neutral-400 hover:text-white transition-colors"
-                >
-                  Lihat Semua →
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5 px-0.5">
-                {genreQuickLinks.map((g) => {
-                  const active = pathname === `/genre/${g.slug}`;
-                  return (
-                    <Link
-                      key={g.slug}
-                      href={`/genre/${g.slug}`}
-                      className={`atv-glass-genre-tile ${
-                        active ? 'atv-glass-genre-tile--active' : ''
-                      }`}
-                    >
-                      <span className="truncate">{g.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-
+      ) : searchQuery.trim() ? (
+        searchResults.length > 0 ? (
+          <div className="flex flex-col gap-1">
+            {searchResults.map((r) => (
               <Link
-                href="/genre"
-                className={`atv-glass-all-genres ${
-                  pathname === '/genre' ? 'atv-glass-genre-tile--active' : ''
-                }`}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                </svg>
-                <span>Jelajahi Semua Genre</span>
-              </Link>
-            </div>
-          )}
-        </nav>
-
-        {/* Clean Crafted Sidebar Footer (Liquid Glass Control Dock) */}
-        <div className="atv-win-sidebar-footer p-2.5">
-          {!sidebarCollapsed ? (
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-b from-white/[0.07] via-white/[0.03] to-white/[0.015] border border-white/12 p-2.5 backdrop-blur-2xl shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),0_8px_24px_rgba(0,0,0,0.45)] transition-all duration-300 hover:border-white/25 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),0_12px_32px_rgba(10,132,255,0.18)]">
-              {/* Subtle ambient light corner flare */}
-              <div className="pointer-events-none absolute -top-10 -left-10 w-24 h-24 rounded-full bg-[#0a84ff]/20 blur-2xl transition-all duration-500 group-hover:bg-[#0a84ff]/35 group-hover:scale-125" />
-
-              <div className="relative flex items-center justify-between gap-2.5">
-                {/* Creator Avatar & Identity */}
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="relative shrink-0">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0a84ff] via-[#0071e3] to-[#0051a8] border border-white/30 shadow-[0_4px_14px_rgba(10,132,255,0.45),inset_0_1px_1px_rgba(255,255,255,0.6)] flex items-center justify-center text-xs font-black text-white tracking-wider">
-                      IS
-                    </div>
-                    {/* Active Status Beacon */}
-                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0f1015] shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
-                  </div>
-
-                  <div className="flex flex-col min-w-0">
-                    <div className="flex items-center gap-1">
-                      <span className="text-[12px] font-bold text-white tracking-tight truncate">
-                        Ilham Saputra
-                      </span>
-                      {/* Verified Badge */}
-                      <span title="Verified Developer">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="#0a84ff" className="shrink-0 drop-shadow-[0_0_4px_rgba(10,132,255,0.6)]">
-                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                        </svg>
-                      </span>
-                    </div>
-                    <span className="text-[10px] text-white/50 font-medium tracking-wide flex items-center gap-1 mt-0.5">
-                      <span>Developer</span>
-                      <span className="text-white/20">·</span>
-                      <span className="text-emerald-400 font-semibold">Online</span>
-                    </span>
-                  </div>
-                </div>
-
-                {/* Social Connect Icons */}
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <a
-                    href="https://www.instagram.com/ilhammsptra_/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/60 hover:text-white bg-white/[0.04] hover:bg-gradient-to-tr hover:from-amber-500/25 hover:via-rose-500/25 hover:to-purple-500/25 border border-white/8 hover:border-rose-400/35 shadow-sm transition-all duration-200 hover:scale-110"
-                    title="Instagram @ilhammsptra_"
-                    aria-label="Instagram"
-                  >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-                      <circle cx="12" cy="12" r="4"/>
-                      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
-                    </svg>
-                  </a>
-                  <a
-                    href="https://github.com/ilhamsptr1"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/60 hover:text-white bg-white/[0.04] hover:bg-white/[0.14] border border-white/8 hover:border-white/25 shadow-sm transition-all duration-200 hover:scale-110"
-                    title="GitHub @ilhamsptr1"
-                    aria-label="GitHub"
-                  >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-                    </svg>
-                  </a>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-2">
-              <div className="relative">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#0a84ff] to-[#0051a8] border border-white/30 shadow-[0_2px_10px_rgba(10,132,255,0.4)] flex items-center justify-center text-[10px] font-black text-white">
-                  IS
-                </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0f1015]" />
-              </div>
-              <a
-                href="https://www.instagram.com/ilhammsptra_/"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Instagram: @ilhammsptra_"
-                className="w-8 h-8 rounded-xl flex items-center justify-center bg-white/[0.04] hover:bg-white/[0.12] text-neutral-400 hover:text-white border border-white/8 hover:border-white/20 transition"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-                  <circle cx="12" cy="12" r="4"/>
-                  <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
-                </svg>
-              </a>
-              <a
-                href="https://github.com/ilhamsptr1"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="GitHub: @ilhamsptr1"
-                className="w-8 h-8 rounded-xl flex items-center justify-center bg-white/[0.04] hover:bg-white/[0.12] text-neutral-400 hover:text-white border border-white/8 hover:border-white/20 transition"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-                </svg>
-              </a>
-            </div>
-          )}
-        </div>
-      </aside>
-
-      {/* Floating "By Genre" Quick-Picker Flyout when Sidebar is Collapsed */}
-      {sidebarCollapsed && genreFlyoutOpen && (
-        <div
-          className="rounded-2xl border border-white/15 shadow-2xl"
-          style={{
-            position: 'fixed',
-            left: '82px',
-            top: '180px',
-            width: '268px',
-            padding: '14px 16px',
-            zIndex: 100000,
-            background: '#191a22',
-            boxShadow: '0 20px 50px rgba(0,0,0,0.85)'
-          }}
-        >
-          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-white/10">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/85">
-              Pilih Genre Film
-            </span>
-            <button
-              type="button"
-              onClick={() => setGenreFlyoutOpen(false)}
-              className="text-white/50 hover:text-white text-xs cursor-pointer px-1"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="atv-sidebar-genre-grid">
-            {genreQuickLinks.map((g) => {
-              const active = pathname === `/genre/${g.slug}`;
-              return (
-                <Link
-                  key={g.slug}
-                  href={`/genre/${g.slug}`}
-                  onClick={() => setGenreFlyoutOpen(false)}
-                  className={`atv-sidebar-genre-chip ${
-                    active ? 'atv-sidebar-genre-chip--active' : ''
-                  }`}
-                >
-                  <span>{g.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-          <Link
-            href="/genre"
-            onClick={() => setGenreFlyoutOpen(false)}
-            className="atv-sidebar-all-genres-btn mt-3"
-          >
-            <span>Lihat Semua Genre ›</span>
-          </Link>
-        </div>
-      )}
-
-      {/* ====================================================================
-          Mobile Top Header Bar (< 768px)
-          ==================================================================== */}
-      <header className="atv-mobile-topbar">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMobileDrawerOpen((v) => !v)}
-            className="atv-win-icon-btn"
-            aria-label="Open Navigation Menu"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 6h18M3 12h18M3 18h18" />
-            </svg>
-          </button>
-          <Link href="/" className="flex items-center gap-2">
-            <img
-              src="/imovie-logo.png"
-              alt="IMovie"
-              width={28}
-              height={28}
-              style={{ width: 28, height: 28 }}
-              className="h-7 w-7 rounded-lg object-contain"
-            />
-            <span className="text-xs font-bold text-white/90 tracking-tight">IMovie</span>
-          </Link>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Link
-            href="/genre"
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
-              pathname.startsWith('/genre')
-                ? 'bg-[#0a84ff]/30 border-[#47a1ff] text-white'
-                : 'bg-white/8 border-white/15 text-[#7cc0ff]'
-            }`}
-          >
-            Genre
-          </Link>
-          <button
-            type="button"
-            data-testid="mobile-search-btn"
-            onClick={() => {
-              setMobileDrawerOpen(false);
-              setSearchFocused((v) => !v);
-            }}
-            className="atv-win-icon-btn"
-            aria-label="Search"
-          >
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M11.87 10.835q.027.022.051.047l3.864 3.863a.735.735 0 1 1-1.04 1.04l-3.863-3.864-.047-.051a6.667 6.667 0 1 1 1.035-1.035M6.667 12a5.333 5.333 0 1 0 0-10.667 5.333 5.333 0 0 0 0 10.667" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSettingsModalOpen(true)}
-            className="atv-win-icon-btn"
-            aria-label="Settings"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      {/* ====================================================================
-          Mobile Bottom Navigation Tab Bar (< 768px)
-          ==================================================================== */}
-      <nav className="atv-mobile-bottomnav" aria-label="Mobile Bottom Navigation">
-        <Link
-          href="/"
-          className={`atv-mobile-tab ${pathname === '/' ? 'atv-mobile-tab--active' : ''}`}
-        >
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z" />
-          </svg>
-          <span>Home</span>
-        </Link>
-        <Link
-          href="/movie"
-          className={`atv-mobile-tab ${pathname.startsWith('/movie') ? 'atv-mobile-tab--active' : ''}`}
-        >
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="2" y="4" width="20" height="16" rx="2" />
-            <path d="M2 8h20M2 16h20M6 4v16M18 4v16" />
-          </svg>
-                   <span>Film</span>
-        </Link>
-        <Link
-          href="/series"
-          className={`atv-mobile-tab ${pathname.startsWith('/series') ? 'atv-mobile-tab--active' : ''}`}
-        >
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="2" y="6" width="20" height="14" rx="2" />
-            <path d="M8 2l4 4 4-4" />
-          </svg>
-          <span>Series</span>
-        </Link>
-        <Link
-          href="/genre"
-          className={`atv-mobile-tab ${pathname.startsWith('/genre') ? 'atv-mobile-tab--active' : ''}`}
-        >
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="3" y="3" width="7" height="7" rx="1.5" />
-            <rect x="14" y="3" width="7" height="7" rx="1.5" />
-            <rect x="3" y="14" width="7" height="7" rx="1.5" />
-            <rect x="14" y="14" width="7" height="7" rx="1.5" />
-          </svg>
-           <span>Genre</span>
-        </Link>
-        <button
-          type="button"
-          onClick={() => {
-            setMobileDrawerOpen(false);
-            setSearchFocused((v) => !v);
-          }}
-          className={`atv-mobile-tab ${searchFocused ? 'atv-mobile-tab--active' : ''}`}
-        >
-          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M11.87 10.835q.027.022.051.047l3.864 3.863a.735.735 0 1 1-1.04 1.04l-3.863-3.864-.047-.051a6.667 6.667 0 1 1 1.035-1.035M6.667 12a5.333 5.333 0 1 0 0-10.667 5.333 5.333 0 0 0 0 10.667" />
-          </svg>
-          <span>Cari</span>
-        </button>
-      </nav>
-
-      {/* Mobile Drawer */}
-      {mobileDrawerOpen && (
-        <div
-          className="fixed inset-0 z-[130] bg-black/80 md:hidden"
-          onClick={() => setMobileDrawerOpen(false)}
-        >
-          <div
-            className="w-72 max-w-[82vw] h-full bg-[#161618] border-r border-white/10 p-4 flex flex-col justify-between overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="space-y-1">
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
-                <div className="flex items-center gap-2">
-                  <img
-                    src="/imovie-logo.png"
-                    alt="IMovie"
-                    width={28}
-                    height={28}
-                    style={{ width: 28, height: 28 }}
-                    className="h-7 w-7 rounded-lg object-contain"
-                  />
-                  <span className="text-xs font-bold text-white/90">IMovie</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="text-white/60 hover:text-white text-sm px-2 py-1"
-                >
-                  ✕
-                </button>
-              </div>
-              {primaryNav.map((item) => {
-                const active = item.exact
-                  ? pathname === item.href
-                  : pathname === item.href || pathname.startsWith(item.href + '/');
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className={`atv-win-nav-item ${active ? 'atv-win-nav-item--active' : ''}`}
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                    {item.badge && (
-                      <span className="ml-auto px-1.5 py-0.5 rounded bg-[#0a84ff]/20 text-[#64b5ff] text-[10px] font-semibold">
-                        {item.badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-              <div className="pt-3 pb-1.5 px-2 flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-white/50">By Genre</span>
-                <Link
-                  href="/genre"
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="text-[11px] font-semibold text-[#64b5ff]"
-                >
-                  Semua ›
-                </Link>
-              </div>
-              <div className="atv-sidebar-genre-grid px-1">
-                {genreQuickLinks.map((g) => (
-                  <Link
-                    key={g.slug}
-                    href={`/genre/${g.slug}`}
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className={`atv-sidebar-genre-chip ${
-                      pathname === `/genre/${g.slug}` ? 'atv-sidebar-genre-chip--active' : ''
-                    }`}
-                  >
-                    <span>{g.label}</span>
-                  </Link>
-                ))}
-              </div>
-              <Link
-                href="/genre"
-                onClick={() => setMobileDrawerOpen(false)}
-                className="atv-sidebar-all-genres-btn mt-2"
-              >
-                <span>Jelajahi Semua Genre</span>
-              </Link>
-            </div>
-            <div className="pt-3 mt-4 border-t border-white/10 space-y-2">
-              <div className="flex items-center gap-2">
-                <a
-                  href="https://www.instagram.com/ilhammsptra_/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-white/5 hover:bg-gradient-to-r hover:from-[#f09433]/20 hover:to-[#bc1888]/20 border border-white/10 text-xs font-semibold text-white/80 hover:text-white transition"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-                    <circle cx="12" cy="12" r="4"/>
-                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
-                  </svg>
-                  Instagram
-                </a>
-                <a
-                  href="https://github.com/ilhamsptr1"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-xs font-semibold text-white/80 hover:text-white transition"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-                  </svg>
-                  GitHub
-                </a>
-              </div>
-              <button
-                type="button"
+                key={r.slug}
+                href={`/${r.type === 'series' ? 'series' : 'movie'}/${r.slug}`}
                 onClick={() => {
-                  setMobileDrawerOpen(false);
-                  setSettingsModalOpen(true);
-                }}
-                className="atv-win-nav-item"
-              >
-                <span>Pengaturan Player & Subtitle</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ====================================================================
-          SearchView.xaml & RecentlySearchedView.xaml Popover Flyout
-          ==================================================================== */}
-      {(searchFocused || searchOpen) && (
-        <div
-          ref={searchFlyoutRef}
-          className="atv-search-flyout rounded-2xl border border-white/15 shadow-2xl overflow-hidden"
-          style={{
-            ...flyoutLeftStyle,
-            position: 'fixed',
-            top: 56,
-            zIndex: 100000,
-            width: 'calc(100vw - 32px)',
-            maxWidth: 460,
-            background: 'rgba(26, 26, 30, 0.985)',
-            backdropFilter: 'saturate(180%) blur(28px)',
-            WebkitBackdropFilter: 'saturate(180%) blur(28px)',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.75)'
-          }}
-        >
-          {/* Search Input inside Flyout on Mobile (< 768px) or when Desktop Sidebar is Collapsed */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className={`p-3 border-b border-white/10 ${sidebarCollapsed ? '' : 'atv-mobile-only-block'}`}
-          >
-            <div className="atv-win-search-box">
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" className="text-white/50 shrink-0">
-                <path d="M11.87 10.835q.027.022.051.047l3.864 3.863a.735.735 0 1 1-1.04 1.04l-3.863-3.864-.047-.051a6.667 6.667 0 1 1 1.035-1.035M6.667 12a5.333 5.333 0 1 0 0-10.667 5.333 5.333 0 0 0 0 10.667" />
-              </svg>
-              <input
-                type="search"
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari film, series, aktor..."
-                className="atv-win-search-input"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-white/45 hover:text-white text-xs cursor-pointer px-1"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </form>
-
-          {/* RecentlySearchedView.xaml when query is empty */}
-          {!searchQuery.trim() && recentSearches.length > 0 && (
-            <div className="p-3.5 border-b border-white/10">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold text-white/55 uppercase tracking-wider">
-                  Recently Searched
-                </span>
-                <button
-                  type="button"
-                  onClick={clearRecentSearches}
-                  className="text-[11px] font-semibold text-[#0a84ff] hover:underline cursor-pointer"
-                >
-                  Clear
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {recentSearches.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    onClick={() => setSearchQuery(term)}
-                    className="px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 text-xs text-white/85 cursor-pointer transition"
-                  >
-                    🔍 {term}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="px-3.5 py-2 border-b border-white/10 flex items-center justify-between text-[11px] font-semibold text-white/50 uppercase tracking-wider">
-            <span>{searchQuery.trim() ? `Search Results for "${searchQuery}"` : 'Trending on IMovie'}</span>
-            <div className="flex items-center gap-2">
-              {searching && <span className="text-[#0a84ff] animate-pulse">Searching...</span>}
-              <button
-                type="button"
-                onClick={() => {
+                  addRecentSearch(searchQuery.trim());
                   setSearchFocused(false);
                   setSearchOpen(false);
                 }}
-                className="text-white/45 hover:text-white cursor-pointer"
+                className="flex items-center gap-3 p-2 rounded-lg transition-colors"
+                style={{ backgroundColor: 'transparent' }}
               >
-                ✕
+                <img
+                  src={r.poster || r.backdrop || '/imovie-logo.png'}
+                  alt={r.title}
+                  width={40}
+                  height={58}
+                  className="rounded object-cover shrink-0"
+                  style={{ width: 40, height: 58, backgroundColor: '#181725' }}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-white truncate">{r.title}</p>
+                  <p className="text-xs mt-0.5 flex items-center gap-1.5" style={{ color: '#a1a1aa' }}>
+                    <span className="inline-flex items-center gap-1 text-white font-medium">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="#e11d2e" aria-hidden="true">
+                        <path d="M12 2 15 8.6l7 1-5 4.9 1.2 7L12 18l-6.2 3.5L7 14.5l-5-4.9 7-1z" />
+                      </svg>
+                      {r.voteAverage || '7.5'}
+                    </span>
+                    <span aria-hidden="true">•</span>
+                    <span>{r.year}</span>
+                    <span aria-hidden="true">•</span>
+                    <span>{r.type === 'series' ? 'TV Show' : 'Movie'}</span>
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="px-3 py-5 text-center text-xs" style={{ color: '#a1a1aa' }}>
+            Tidak ditemukan judul untuk &ldquo;{searchQuery}&rdquo;. Coba kata kunci lain atau buka menu Browse.
+          </div>
+        )
+      ) : recentSearches.length > 0 ? (
+        <div className="p-2">
+          <div className="flex items-center justify-between mb-2 px-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: '#a1a1aa' }}>
+              Pencarian Terakhir
+            </span>
+            <button
+              type="button"
+              onClick={clearRecentSearches}
+              className="text-[11px] font-semibold text-white/70 hover:text-white"
+            >
+              Hapus
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {recentSearches.slice(0, 6).map((term) => (
+              <button
+                key={term}
+                type="button"
+                onClick={() => setSearchQuery(term)}
+                className="px-2.5 py-1 rounded-full text-xs border border-white/10 bg-white/5 text-white hover:bg-white/10"
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="px-3 py-3 text-xs" style={{ color: '#a1a1aa' }}>
+          Ketik judul film, series, anime, atau film Indonesia.
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <header
+        className={`cx-header ${scrolled || browseOpen || searchFocused ? 'cx-header--scrolled' : ''} ${
+          hideHeaderAtTop ? 'cx-header--hidden' : ''
+        }`}
+      >
+        <div className="cx-container cx-header-inner">
+          <Link href="/" aria-label="IMovie beranda" className="cx-brand">
+            <img
+              src="/imovie-logo.png"
+              alt=""
+              width={36}
+              height={32}
+              className="cx-brand-logo"
+            />
+            <span className="cx-brand-text">IMovie</span>
+          </Link>
+
+          <nav aria-label="Navigasi utama" className="cx-nav">
+            <Link
+              href="/"
+              aria-current={isHome ? 'page' : undefined}
+              className="cx-nav-link"
+            >
+              <span>HOME</span>
+              <span aria-hidden="true" className="cx-nav-indicator" />
+            </Link>
+
+            <div ref={browseWrapRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={browseOpen}
+                onClick={() => setBrowseOpen((prev) => !prev)}
+                className={`cx-nav-link ${browseOpen ? 'cx-nav-link--active' : ''}`}
+              >
+                <span>BROWSE</span>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  style={{
+                    transform: browseOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: 'transform 180ms ease'
+                  }}
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+
+              {browseOpen && (
+                <div role="menu" aria-label="Jelajahi kategori" className="cx-megamenu">
+                  <div aria-hidden="true" className="cx-megamenu-topline" />
+                  <div className="cx-megamenu-grid">
+                    <div className="cx-megamenu-hot">
+                      <div className="cx-megamenu-eyebrow">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4-1 3 1 4 2 4-2-4 1-6 1-10z" />
+                        </svg>
+                        <span>HOT NOW</span>
+                        <span className="ml-auto" style={{ color: '#a1a1aa', fontSize: '10px' }}>
+                          2026
+                        </span>
+                      </div>
+                      <ul className="cx-hot-list">
+                        {HOT_NOW_LINKS.map((item) => (
+                          <li key={item.num}>
+                            <Link
+                              href={item.href}
+                              role="menuitem"
+                              onClick={() => setBrowseOpen(false)}
+                              className="cx-hot-link"
+                            >
+                              <span className="cx-hot-num">{item.num}</span>
+                              <span>{item.label}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="cx-megamenu-right">
+                      <div>
+                        <div className="cx-megamenu-sec-head">
+                          <span className="cx-megamenu-sec-title">MOVIES</span>
+                          <span aria-hidden="true" className="cx-megamenu-sec-line" />
+                          <Link
+                            href="/movie"
+                            onClick={() => setBrowseOpen(false)}
+                            className="cx-megamenu-seeall"
+                          >
+                            SEE ALL
+                          </Link>
+                        </div>
+                        <div className="cx-megamenu-cat-grid">
+                          {MOVIE_GENRES.map((g) => (
+                            <Link
+                              key={`m-${g.label}`}
+                              href={g.href}
+                              role="menuitem"
+                              onClick={() => setBrowseOpen(false)}
+                              className="cx-megamenu-cat-link"
+                            >
+                              <span className="cx-megamenu-cat-icon">
+                                <GenreGlyph kind={g.icon} />
+                              </span>
+                              <span>{g.label}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="cx-megamenu-sec-head">
+                          <span className="cx-megamenu-sec-title">SERIES</span>
+                          <span aria-hidden="true" className="cx-megamenu-sec-line" />
+                          <Link
+                            href="/series"
+                            onClick={() => setBrowseOpen(false)}
+                            className="cx-megamenu-seeall"
+                          >
+                            SEE ALL
+                          </Link>
+                        </div>
+                        <div className="cx-megamenu-cat-grid">
+                          {SERIES_GENRES.map((g) => (
+                            <Link
+                              key={`s-${g.label}`}
+                              href={g.href}
+                              role="menuitem"
+                              onClick={() => setBrowseOpen(false)}
+                              className="cx-megamenu-cat-link"
+                            >
+                              <span className="cx-megamenu-cat-icon">
+                                <GenreGlyph kind={g.icon} />
+                              </span>
+                              <span>{g.label}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="cx-megamenu-footer">
+                    <span>SUB INDO &amp; FULL HD</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>PRESS</span>
+                      <kbd className="cx-kbd">ESC</kbd>
+                      <span>TO CLOSE</span>
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <Link
+              href="/movie"
+              aria-current={isMovies ? 'page' : undefined}
+              className="cx-nav-link"
+            >
+              <span>MOVIES</span>
+              <span aria-hidden="true" className="cx-nav-indicator" />
+            </Link>
+
+            <Link
+              href="/series"
+              aria-current={isSeries ? 'page' : undefined}
+              className="cx-nav-link"
+            >
+              <span>SERIES</span>
+              <span aria-hidden="true" className="cx-nav-indicator" />
+            </Link>
+
+            <Link
+              href="/genre"
+              aria-current={isCategory ? 'page' : undefined}
+              className="cx-nav-link"
+            >
+              <span>CATEGORY</span>
+              <span aria-hidden="true" className="cx-nav-indicator" />
+            </Link>
+
+            <Link
+              href="/watchlist"
+              aria-current={isMyList ? 'page' : undefined}
+              className="cx-nav-link"
+            >
+              <span>MY LIST</span>
+              {watchlist.length > 0 && (
+                <span
+                  className="px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white"
+                  style={{ backgroundColor: '#e11d2e', letterSpacing: 'normal' }}
+                >
+                  {watchlist.length}
+                </span>
+              )}
+              <span aria-hidden="true" className="cx-nav-indicator" />
+            </Link>
+          </nav>
+
+          <div className="cx-header-actions">
+            <Link
+              href="/watch-party"
+              className="cx-pill-btn"
+              title="Nobar Watch Party"
+              aria-label="Nobar Watch Party"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3aaff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              <span className="cx-pill-label">Watch Party</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleInstallOrSettings}
+              className="cx-pill-btn cx-pill-btn--accent"
+              aria-label={deferredInstallPrompt ? 'Install IMovie App' : 'Pengaturan Pemutar'}
+              title={deferredInstallPrompt ? 'Install IMovie App' : 'Pengaturan Pemutar'}
+            >
+              {deferredInstallPrompt ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e11d2e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e11d2e" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+              )}
+              <span className="cx-pill-label">{deferredInstallPrompt ? 'Install App' : 'Settings'}</span>
+            </button>
+
+            <div ref={searchWrapRef} className="cx-search-wrap">
+              <form onSubmit={handleSearchSubmit} className="cx-search-form" role="search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4d4d8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <label
+                  htmlFor="cx-desktop-search"
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: '#a1a1aa',
+                    flexShrink: 0
+                  }}
+                >
+                  Cari
+                </label>
+                <input
+                  id="cx-desktop-search"
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchFocused(true);
+                  }}
+                  placeholder="Film, series..."
+                  className="cx-search-input"
+                  autoComplete="off"
+                />
+                <kbd aria-hidden="true" className="cx-kbd">/</kbd>
+              </form>
+
+              {searchFocused && (
+                <div className="cx-search-dropdown">
+                  {renderSearchPanel()}
+                </div>
+              )}
+            </div>
+
+            <div className="cx-mobile-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen(true);
+                  setTimeout(() => mobileSearchInputRef.current?.focus(), 60);
+                }}
+                className="cx-icon-btn"
+                aria-label="Cari film dan serial"
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+              </button>
+
+              <Link
+                href="/watchlist"
+                className="cx-icon-btn"
+                aria-label="My List"
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 4h12v17l-6-4-6 4z" />
+                </svg>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="cx-icon-btn"
+                aria-label="Buka menu navigasi"
+                aria-expanded={mobileMenuOpen}
+              >
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
               </button>
             </div>
           </div>
-
-          <div
-            className="divide-y divide-white/5 p-1.5"
-            style={{ maxHeight: '62vh', overflowY: 'auto' }}
-          >
-            {!searching && searchResults.length === 0 && (
-              <div className="py-8 text-center text-xs text-white/50">
-                No results found for &ldquo;{searchQuery}&rdquo;.
-              </div>
-            )}
-            {searchResults.slice(0, 10).map((item) => {
-              const href = `/${item.type === 'series' ? 'series' : 'movie'}/${item.slug}`;
-              return (
-                <button
-                  key={item.slug}
-                  type="button"
-                  onClick={() => {
-                    if (searchQuery.trim()) addRecentSearch(searchQuery.trim());
-                    setSearchFocused(false);
-                    setSearchOpen(false);
-                    router.push(href);
-                  }}
-                  className="w-full flex items-center gap-3 p-2 hover:bg-white/10 rounded-xl text-left transition cursor-pointer"
-                >
-                  <img
-                    src={item.poster || item.backdrop}
-                    alt={item.title}
-                    onError={(e) => {
-                      const t = e.currentTarget;
-                      if (item.backdrop && t.src !== item.backdrop) {
-                        t.src = item.backdrop;
-                      } else {
-                        t.onerror = null;
-                      }
-                    }}
-                    className="w-11 h-16 object-cover rounded-lg bg-[#2c2c2e] shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs sm:text-sm font-semibold text-white truncate">{item.title}</p>
-                    <p className="text-[11px] text-white/55 mt-0.5 truncate">
-                      {item.type === 'series' ? 'TV Show' : 'Movie'} · {item.year} · ★ {item.voteAverage}
-                    </p>
-                  </div>
-                  <span className="text-white/40 text-sm">›</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
-      )}
+      </header>
 
-      {/* ====================================================================
-          IMovie Account Flyout (AccountControl from AMP.Services.winmd)
-          ==================================================================== */}
-      {accountOpen && (
+      {/* Mobile Search Modal */}
+      {searchOpen && (
         <div
-          className="fixed bottom-4 w-80 rounded-2xl border border-white/15 p-4 shadow-2xl z-[140]"
-          style={{
-            ...flyoutLeftStyle,
-            background: 'rgba(26, 26, 30, 0.97)',
-            backdropFilter: 'saturate(180%) blur(28px)',
-            WebkitBackdropFilter: 'saturate(180%) blur(28px)'
-          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pencarian film dan serial"
+          className="fixed inset-0 p-4 flex flex-col"
+          style={{ backgroundColor: 'rgba(10, 9, 18, 0.96)', zIndex: 145 }}
         >
-          <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
-            <div className="flex items-center gap-2">
-              <img src="/imovie-logo.png" alt="IMovie" className="h-7 w-7 rounded-lg object-contain" />
-              <span className="text-xs font-bold text-white/80">IMovie Account</span>
-            </div>
+          <div className="flex items-center gap-2 mb-4">
+            <form onSubmit={handleSearchSubmit} className="cx-search-form flex-1" role="search">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4d4d8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <label
+                htmlFor="cx-mobile-search"
+                style={{
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: '#a1a1aa',
+                  flexShrink: 0
+                }}
+              >
+                Cari
+              </label>
+              <input
+                id="cx-mobile-search"
+                ref={mobileSearchInputRef}
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Film, series, anime..."
+                className="cx-search-input"
+                autoComplete="off"
+              />
+            </form>
             <button
               type="button"
-              onClick={() => setAccountOpen(false)}
-              className="text-white/50 hover:text-white text-xs cursor-pointer"
+              onClick={() => setSearchOpen(false)}
+              className="cx-icon-btn"
+              aria-label="Tutup pencarian"
             >
-              ✕
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </button>
           </div>
-
-          {user ? (
-            <div className="mb-3 p-3 rounded-xl bg-white/5 border border-white/10">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-bold text-white">{user.name}</p>
-                  <p className="text-xs text-white/55">{user.email}</p>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-[#0a84ff]/25 border border-[#0a84ff]/50 text-[#47a1ff] text-[10px] font-bold">
-                  {user.tier}
-                </span>
-              </div>
-              <div className="mt-2.5 pt-2.5 border-t border-white/10 flex items-center justify-between text-xs">
-                <span className="text-white/80 font-medium">Balance: {user.coins} Credits</span>
-                <button
-                  type="button"
-                  onClick={claimDailyCoins}
-                  className="px-2.5 py-1 rounded-md bg-[#0a84ff] text-white font-semibold hover:bg-[#0071e3] cursor-pointer"
-                >
-                  Redeem +25
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="mb-3 pb-3 border-b border-white/10">
-              <p className="text-sm font-bold text-white">Sign In with IMovie Account</p>
-              <p className="text-xs text-white/55 mt-0.5 mb-2.5">
-                 Akses Watchlist, unduhan, dan pengaturan pemutaran IMovie.
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  href="/auth/login"
-                  className="py-2 rounded-lg bg-[#0a84ff] hover:bg-[#0071e3] text-center text-xs font-bold text-white"
-                >
-                  Sign In
-                </Link>
-                <Link
-                  href="/auth/register"
-                  className="py-2 rounded-lg bg-white/10 hover:bg-white/15 text-center text-xs font-semibold text-white"
-                >
-                  Create IMovie ID
-                </Link>
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-1 text-xs">
-            <Link
-              href="/watchlist"
-              className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/10 text-white/90 font-medium"
-            >
-               <span>Watchlist</span>
-              <span className="text-white/50">{watchlist.length}</span>
-            </Link>
-            <Link
-              href="/watchlist?tab=downloaded"
-              className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/10 text-white/90 font-medium"
-            >
-               <span>Offline</span>
-              <span className="text-white/50">{downloadedSlugs.length}</span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                updateAppSettings({ authorizedMachine: true });
-                showToast('This Windows PC is authorized for IMovie 4K HDR playback.');
-              }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/10 text-white/90 font-medium cursor-pointer"
-            >
-              <span>Authorize This Computer</span>
-              <span className="text-emerald-400 font-semibold">
-                {appSettings.authorizedMachine ? 'Authorized ✓' : 'Authorize'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAccountOpen(false);
-                setSettingsModalOpen(true);
-              }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/10 text-white/90 font-medium cursor-pointer"
-            >
-              <span>Application Settings...</span>
-              <span className="text-white/50">Ctrl+,</span>
-            </button>
-            <Link
-              href="/plans"
-              className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/10 text-white/90 font-medium"
-            >
-               <span>Kelola Langganan IMovie One</span>
-              <span className="text-white/50">→</span>
-            </Link>
+          <div className="flex-1 overflow-y-auto rounded-xl border border-white/10 p-2" style={{ backgroundColor: '#12111c' }}>
+            {renderSearchPanel()}
           </div>
-
-          {user && (
-            <button
-              type="button"
-              onClick={logout}
-              className="w-full mt-3 py-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-bold cursor-pointer"
-            >
-              Sign Out
-            </button>
-          )}
         </div>
       )}
 
-      {/* ====================================================================
-          Windows IMovie App Settings Dialog (SettingsPage from resources.pri)
-          5 Authentic Tabs: General | Playback | Files | Restrictions | Advanced
-          ==================================================================== */}
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <>
+          <div
+            className="cx-drawer-backdrop"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu navigasi"
+            className="cx-drawer"
+          >
+            <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/10">
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="cx-brand"
+              >
+                <img src="/imovie-logo.png" alt="" width={28} height={28} className="cx-brand-logo" />
+                <span className="text-lg font-extrabold text-white">IMovie</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="cx-icon-btn"
+                aria-label="Tutup menu"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <nav aria-label="Menu mobile" className="flex flex-col gap-1">
+              {[
+                { href: '/', label: 'HOME' },
+                { href: '/movie', label: 'MOVIES' },
+                { href: '/series', label: 'SERIES' },
+                { href: '/genre', label: 'CATEGORIES' },
+                { href: '/country/indonesia', label: 'FILM INDONESIA' },
+                { href: '/country/south-korea', label: 'K-DRAMA' },
+                { href: '/watchlist', label: `MY LIST${watchlist.length ? ` (${watchlist.length})` : ''}` },
+                { href: '/watch-party', label: 'WATCH PARTY' },
+                { href: '/trending', label: 'TOP RATED' }
+              ].map((link) => {
+                const active = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-3.5 py-3 rounded-lg text-xs font-bold tracking-[0.16em] uppercase transition-colors"
+                    style={{
+                      minHeight: 44,
+                      backgroundColor: active ? 'rgba(225, 29, 46, 0.14)' : 'transparent',
+                      color: active ? '#ffffff' : '#d4d4d8',
+                      borderLeft: active ? '3px solid #e11d2e' : '3px solid transparent'
+                    }}
+                  >
+                    <span>{link.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="mt-auto pt-6 border-t border-white/10 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setSettingsModalOpen(true);
+                }}
+                className="w-full py-3 px-4 rounded-lg border border-white/15 bg-white/5 text-xs font-bold uppercase tracking-[0.14em] text-white text-left"
+                style={{ minHeight: 44 }}
+              >
+                Pengaturan Pemutar
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
+
+      {/* Player & App Preferences Modal */}
       {settingsModalOpen && (
         <div
-          className="atv-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pengaturan IMovie"
+          className="fixed inset-0 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.78)', zIndex: 155 }}
           onClick={() => setSettingsModalOpen(false)}
         >
           <div
-            className="w-full max-w-3xl bg-[#1c1c1f] border border-white/15 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[86vh]"
+            className="w-full max-w-xl rounded-2xl border border-white/12 overflow-hidden shadow-2xl"
+            style={{ backgroundColor: '#12111c' }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Dialog Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#161618]">
-              <div className="flex items-center gap-3">
-                <img src="/imovie-logo.png" alt="IMovie" className="h-5 w-auto" />
-                <div>
-                  <h2 className="text-base font-bold text-white">IMovie Settings</h2>
-                  <p className="text-[11px] text-white/50">
-                    IMovie Web v1.1540.23558.0 · IMovie 4K HDR Engine
-                  </p>
-                </div>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <span className="cx-accent-bar" aria-hidden="true" />
+                <h2 className="text-base font-bold text-white">Pengaturan Pemutar &amp; Subtitle</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSettingsModalOpen(false)}
-                className="w-8 h-8 rounded-lg bg-white/8 hover:bg-white/15 text-white flex items-center justify-center text-xs font-bold cursor-pointer"
+                className="cx-icon-btn"
+                aria-label="Tutup pengaturan"
               >
-                ✕
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
-            {/* 5-Tab Bar (General, Playback, Files, Restrictions, Advanced) */}
-            <div className="flex items-center gap-1 px-6 pt-3 border-b border-white/10 bg-[#161618] overflow-x-auto">
+            <div className="flex gap-2 px-5 pt-4 flex-wrap">
               {(
                 [
-                  { id: 'general', label: 'General' },
-                  { id: 'playback', label: 'Playback' },
-                  { id: 'files', label: 'Files' },
-                  { id: 'restrictions', label: 'Restrictions' },
-                  { id: 'advanced', label: 'Advanced' }
+                  { id: 'general', label: 'Umum' },
+                  { id: 'playback', label: 'Subtitle & Kualitas' },
+                  { id: 'files', label: 'Simpanan' },
+                  { id: 'advanced', label: 'Riwayat' }
                 ] as const
-              ).map((t) => (
+              ).map((tab) => (
                 <button
-                  key={t.id}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setSettingsTab(t.id)}
-                  className={`px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer whitespace-nowrap ${
-                    settingsTab === t.id
-                      ? 'border-[#0a84ff] text-white'
-                      : 'border-transparent text-white/55 hover:text-white/85'
-                  }`}
+                  onClick={() => setSettingsTab(tab.id)}
+                  className={`cx-sort-pill ${settingsTab === tab.id ? 'cx-sort-pill--active' : ''}`}
                 >
-                  {t.label}
+                  {tab.label}
                 </button>
               ))}
             </div>
 
-            {/* Tab Content Body */}
-            <div className="p-6 overflow-y-auto space-y-5 flex-1 text-sm">
+            <div className="p-5 space-y-4 max-h-[65vh] overflow-y-auto text-sm">
               {settingsTab === 'general' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10">
                     <div>
-                      <p className="font-semibold text-white">Play Next Episode Automatically</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Show the Post-Play countdown overlay and automatically start the next episode.
+                      <p className="font-semibold text-white">Putar Episode Berikutnya Otomatis</p>
+                      <p className="text-xs mt-0.5" style={{ color: '#a1a1aa' }}>
+                        Lanjutkan ke episode selanjutnya saat menonton serial TV.
                       </p>
                     </div>
                     <button
                       type="button"
                       role="switch"
+                      aria-label="Putar episode berikutnya otomatis"
                       aria-checked={appSettings.playNextEpisode}
                       onClick={() => updateAppSettings({ playNextEpisode: !appSettings.playNextEpisode })}
-                      className={`atv-toggle ${appSettings.playNextEpisode ? 'atv-toggle--on' : ''}`}
+                      className="px-3.5 py-1.5 rounded-full text-xs font-bold border"
+                      style={{
+                        backgroundColor: appSettings.playNextEpisode ? '#e11d2e' : 'rgba(255,255,255,0.06)',
+                        borderColor: appSettings.playNextEpisode ? '#e11d2e' : 'rgba(255,255,255,0.15)',
+                        color: '#ffffff'
+                      }}
                     >
-                      <span className="atv-toggle-thumb" />
+                      {appSettings.playNextEpisode ? 'Aktif' : 'Nonaktif'}
                     </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">Play Recommended Content</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Automatically play related movies or series after playback finishes.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={appSettings.playRecommendations}
-                      onClick={() => updateAppSettings({ playRecommendations: !appSettings.playRecommendations })}
-                      className={`atv-toggle ${appSettings.playRecommendations ? 'atv-toggle--on' : ''}`}
-                    >
-                      <span className="atv-toggle-thumb" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">Show Sports Scores</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Display live scores on MLS Season Pass and Friday Night Baseball lockups.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={appSettings.showSportsScores}
-                      onClick={() => updateAppSettings({ showSportsScores: !appSettings.showSportsScores })}
-                      className={`atv-toggle ${appSettings.showSportsScores ? 'atv-toggle--on' : ''}`}
-                    >
-                      <span className="atv-toggle-thumb" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">App Language / Locale</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Choose primary display language and subtitle preference.
-                      </p>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setLocale('id')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                          locale === 'id' ? 'bg-[#0a84ff] text-white' : 'bg-white/10 text-white/70'
-                        }`}
-                      >
-                        Bahasa Indonesia
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLocale('en')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                          locale === 'en' ? 'bg-[#0a84ff] text-white' : 'bg-white/10 text-white/70'
-                        }`}
-                      >
-                        English
-                      </button>
-                    </div>
                   </div>
                 </div>
               )}
 
               {settingsTab === 'playback' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">Streaming Quality</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        High-resolution 4K HDR Dolby Vision streaming when available.
-                      </p>
-                    </div>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10 gap-3">
+                    <label htmlFor="cx-quality-select" className="font-semibold text-white">
+                      Kualitas Streaming Utama
+                    </label>
                     <select
+                      id="cx-quality-select"
                       value={appSettings.streamingQuality}
                       onChange={(e) => updateAppSettings({ streamingQuality: e.target.value as any })}
-                      className="bg-[#2c2c2e] text-white text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 outline-none"
+                      className="px-3 py-2 rounded-lg border border-white/15 text-xs font-semibold text-white"
+                      style={{ backgroundColor: '#181725' }}
                     >
-                      <option value="4K">Up to 4K HDR (Dolby Vision)</option>
-                      <option value="1080p">High Definition (1080p Blu-Ray)</option>
-                      <option value="720p">Data Saver (720p HD)</option>
+                      <option value="4K">4K Ultra HD</option>
+                      <option value="1080p">1080p Full HD</option>
+                      <option value="720p">720p Hemat Data</option>
                     </select>
                   </div>
 
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">Show Subtitles on Skip Back</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Automatically turn on subtitles for 10 seconds when you skip back (FeatureFlags.json).
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={appSettings.subtitlesOnSkipBack}
-                      onClick={() => updateAppSettings({ subtitlesOnSkipBack: !appSettings.subtitlesOnSkipBack })}
-                      className={`atv-toggle ${appSettings.subtitlesOnSkipBack ? 'atv-toggle--on' : ''}`}
-                    >
-                      <span className="atv-toggle-thumb" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">Show Subtitles When Muted</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Automatically display subtitles whenever the player audio is muted (FeatureFlags.json).
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={appSettings.subtitlesOnMute}
-                      onClick={() => updateAppSettings({ subtitlesOnMute: !appSettings.subtitlesOnMute })}
-                      className={`atv-toggle ${appSettings.subtitlesOnMute ? 'atv-toggle--on' : ''}`}
-                    >
-                      <span className="atv-toggle-thumb" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">Subtitle Style Profile (MediaAccessibility)</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        FCC-compliant closed caption appearance profile from Windows IMovie package.
-                      </p>
-                    </div>
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10 gap-3">
+                    <label htmlFor="cx-substyle-select" className="font-semibold text-white">
+                      Gaya Tampilan Subtitle HUD
+                    </label>
                     <select
+                      id="cx-substyle-select"
                       value={appSettings.subtitleStyleProfile}
                       onChange={(e) => updateAppSettings({ subtitleStyleProfile: e.target.value as any })}
-                      className="bg-[#2c2c2e] text-white text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 outline-none"
+                      className="px-3 py-2 rounded-lg border border-white/15 text-xs font-semibold text-white"
+                      style={{ backgroundColor: '#181725' }}
                     >
-                      <option value="semi-transparent">Semi-Transparent Box</option>
-                      <option value="transparent">Transparent Background</option>
-                      <option value="classic">Classic Black Box</option>
-                      <option value="large-text">Large Yellow Text</option>
-                      <option value="outline">Outline Text</option>
+                      <option value="semi-transparent">Kotak Semi-Transparan</option>
+                      <option value="transparent">Tanpa Latar</option>
+                      <option value="classic">Kotak Hitam Klasik</option>
+                      <option value="large-text">Teks Kuning Besar</option>
+                      <option value="outline">Teks Garis Tepi</option>
                     </select>
                   </div>
                 </div>
               )}
 
               {settingsTab === 'files' && (
-                <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/8 space-y-2">
-                    <p className="font-semibold text-white">Media Folder Location</p>
-                    <p className="text-xs font-mono text-white/70 bg-black/50 px-3 py-2 rounded-lg border border-white/10">
-                      {appSettings.mediaFolderLocation}
+                <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-white">Daftar Simpanan Offline</p>
+                    <p className="text-xs mt-0.5" style={{ color: '#a1a1aa' }}>
+                      Tersimpan di perangkat ini: <strong className="text-white">{downloadedSlugs.length}</strong> judul
                     </p>
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-xs text-white/50">
-                        Downloaded titles in Library: <strong className="text-white">{downloadedSlugs.length}</strong>
-                      </span>
-                      <Link
-                        href="/watchlist?tab=downloaded"
-                        onClick={() => setSettingsModalOpen(false)}
-                        className="px-3 py-1.5 rounded-lg bg-[#0a84ff] text-white text-xs font-semibold hover:bg-[#0071e3]"
-                      >
-                        Open Downloaded Library →
-                      </Link>
-                    </div>
                   </div>
-                </div>
-              )}
-
-              {settingsTab === 'restrictions' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">Content Restrictions</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Manage age-rating limits for Movies and TV Shows on this computer.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={appSettings.restrictionsEnabled}
-                      onClick={() => updateAppSettings({ restrictionsEnabled: !appSettings.restrictionsEnabled })}
-                      className={`atv-toggle ${appSettings.restrictionsEnabled ? 'atv-toggle--on' : ''}`}
-                    >
-                      <span className="atv-toggle-thumb" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-xl bg-white/5 border border-white/8 flex items-center justify-between">
-                      <span className="text-xs font-semibold text-white">Movies Rating</span>
-                      <select
-                        value={appSettings.maxMovieRating}
-                        onChange={(e) => updateAppSettings({ maxMovieRating: e.target.value as any })}
-                        className="bg-[#2c2c2e] text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-white/15"
-                      >
-                        <option value="G">G</option>
-                        <option value="PG">PG</option>
-                        <option value="PG-13">PG-13</option>
-                        <option value="R">R</option>
-                        <option value="NC-17">Allow All (NC-17)</option>
-                      </select>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-white/5 border border-white/8 flex items-center justify-between">
-                      <span className="text-xs font-semibold text-white">TV Shows Rating</span>
-                      <select
-                        value={appSettings.maxTVRating}
-                        onChange={(e) => updateAppSettings({ maxTVRating: e.target.value as any })}
-                        className="bg-[#2c2c2e] text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-white/15"
-                      >
-                        <option value="TV-Y">TV-Y</option>
-                        <option value="TV-PG">TV-PG</option>
-                        <option value="TV-14">TV-14</option>
-                        <option value="TV-MA">Allow All (TV-MA)</option>
-                      </select>
-                    </div>
-                  </div>
+                  <Link
+                    href="/watchlist?tab=downloaded"
+                    onClick={() => setSettingsModalOpen(false)}
+                    className="cx-sort-pill cx-sort-pill--active"
+                  >
+                    Buka My List
+                  </Link>
                 </div>
               )}
 
               {settingsTab === 'advanced' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10 gap-3">
                     <div>
-                      <p className="font-semibold text-white">Keep Video Playback On Top</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Keep the Picture-in-Picture / Mini Player window floating above other windows.
+                      <p className="font-semibold text-white">Bersihkan Riwayat Tontonan</p>
+                      <p className="text-xs mt-0.5" style={{ color: '#a1a1aa' }}>
+                        Menghapus posisi detik terakhir dan episode terakhir di browser ini.
                       </p>
                     </div>
                     <button
                       type="button"
-                      role="switch"
-                      aria-checked={appSettings.keepVideoOnTop}
-                      onClick={() => updateAppSettings({ keepVideoOnTop: !appSettings.keepVideoOnTop })}
-                      className={`atv-toggle ${appSettings.keepVideoOnTop ? 'atv-toggle--on' : ''}`}
+                      onClick={() => {
+                        clearPlayHistory();
+                        showToast('Riwayat tontonan dibersihkan');
+                      }}
+                      className="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
                     >
-                      <span className="atv-toggle-thumb" />
+                      Bersihkan
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10 gap-3">
                     <div>
-                      <p className="font-semibold text-white">Clear Play History</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Clear your watched progress bars and Up Next playback state on this device.
+                      <p className="font-semibold text-white">Reset Pengaturan</p>
+                      <p className="text-xs mt-0.5" style={{ color: '#a1a1aa' }}>
+                        Kembalikan semua pengaturan pemutar ke bawaan awal.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={clearPlayHistory}
-                      className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
+                      onClick={() => {
+                        resetAppSettings();
+                        showToast('Pengaturan dikembalikan ke bawaan');
+                      }}
+                      className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white"
+                      style={{ backgroundColor: '#b91c1c' }}
                     >
-                      Clear Play History
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/8">
-                    <div>
-                      <p className="font-semibold text-white">Reset IMovie App Settings</p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Restore all Windows IMovie preferences and FeatureFlags to default.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={resetAppSettings}
-                      className="px-3.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 text-xs font-semibold cursor-pointer"
-                    >
-                      Reset Defaults
+                      Reset
                     </button>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Dialog Footer */}
-            <div className="px-6 py-3.5 border-t border-white/10 bg-[#161618] flex items-center justify-between text-xs text-white/50">
-              <span>IMovie Windows App Package · x64 WinUI 3</span>
+            <div className="px-5 py-3.5 border-t border-white/10 flex items-center justify-end" style={{ backgroundColor: '#0e0d17' }}>
               <button
                 type="button"
                 onClick={() => setSettingsModalOpen(false)}
-                className="px-4 py-1.5 rounded-lg bg-[#0a84ff] hover:bg-[#0071e3] text-white font-semibold cursor-pointer"
+                className="cx-sort-pill cx-sort-pill--active"
               >
-                Done
+                Selesai
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* IMovie+ Style Trailer Modal */}
+      {/* Trailer Modal */}
       {trailerModal.open && (
         <div
-          className="atv-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Trailer ${trailerModal.title}`}
+          className="fixed inset-0 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.84)', zIndex: 155 }}
           onClick={closeTrailer}
         >
           <div
-            className="w-full max-w-4xl bg-[#1c1c1e] border border-white/15 rounded-2xl overflow-hidden shadow-2xl"
+            className="w-full max-w-4xl rounded-2xl border border-white/15 overflow-hidden shadow-2xl"
+            style={{ backgroundColor: '#12111c' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
-              <div className="flex items-center gap-2">
-                <img src="/imovie-logo.png" alt="IMovie" className="h-7 w-7 rounded-lg object-contain" />
+              <div className="flex items-center gap-2.5">
+                <span className="cx-accent-bar" aria-hidden="true" />
                 <h3 className="text-sm sm:text-base font-bold text-white">
                   Official Trailer · {trailerModal.title}
                 </h3>
@@ -1524,15 +1056,20 @@ export default function SiteHeader() {
               <button
                 type="button"
                 onClick={closeTrailer}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xs font-bold cursor-pointer"
+                className="cx-icon-btn"
+                aria-label="Tutup trailer"
               >
-                ✕
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
               </button>
             </div>
             <div className="aspect-video w-full bg-black">
               <iframe
                 src={getEmbedYoutube(trailerModal.url)}
-                title={trailerModal.title}
+                title={`Trailer ${trailerModal.title}`}
+                width={960}
+                height={540}
                 className="w-full h-full border-0"
                 allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 allowFullScreen
@@ -1542,21 +1079,18 @@ export default function SiteHeader() {
         </div>
       )}
 
-      {/* IMovie Frosted Pill Toast Notification */}
+      {/* Toast Notification */}
       {toastMessage && (
         <div
-          className="fixed bottom-6 right-6 z-[160] max-w-sm text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-medium border border-white/15"
-          style={{
-            background: 'rgba(28, 28, 30, 0.94)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)'
-          }}
+          role="status"
+          aria-live="polite"
+          className="fixed max-w-sm text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-medium border border-white/15"
+          style={{ backgroundColor: '#141322', bottom: '20px', right: '20px', zIndex: 160 }}
         >
-          <img src="/imovie-logo.png" alt="IMovie" className="h-4 w-auto shrink-0" />
+          <span className="cx-accent-bar" aria-hidden="true" />
           <span>{toastMessage}</span>
         </div>
       )}
     </>
   );
 }
-

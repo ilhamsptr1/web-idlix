@@ -8,7 +8,7 @@ import { useApp } from '@/context/AppContext';
 
 export default function WatchPartyLobbyPage() {
   const router = useRouter();
-  const { watchParties, createWatchParty } = useApp();
+  const { watchParties, createWatchParty, showToast } = useApp();
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
 
   const [joinCode, setJoinCode] = useState('');
@@ -41,7 +41,10 @@ export default function WatchPartyLobbyPage() {
 
   const handleJoinByCode = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!joinCode.trim()) return;
+    if (!joinCode.trim()) {
+      showToast('Masukkan kode room terlebih dahulu');
+      return;
+    }
     router.push(`/watch-party/${encodeURIComponent(joinCode.trim().toUpperCase())}`);
   };
 
@@ -62,20 +65,27 @@ export default function WatchPartyLobbyPage() {
             </p>
           </div>
 
-          <form onSubmit={handleJoinByCode} className="flex flex-wrap items-center gap-2.5">
-            <input
-              type="text"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value)}
-              placeholder="Masukkan Kode Room (contoh: IMV-8821)..."
-              className="flex-1 min-w-[220px] px-4 py-3 rounded-xl bg-black/60 border border-white/15 text-sm text-white outline-none focus:border-primary"
-            />
-            <button
-              type="submit"
-              className="btn-gradient px-6 py-3 rounded-xl text-sm font-bold text-white cursor-pointer"
-            >
-              Gabung Room →
-            </button>
+          <form onSubmit={handleJoinByCode} className="flex flex-col gap-2">
+            <label htmlFor="wp-join-code" className="text-xs font-bold uppercase tracking-wider text-white/75">
+              Kode Room
+            </label>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <input
+                id="wp-join-code"
+                type="text"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value)}
+                placeholder="Contoh: IMV-8821"
+                className="flex-1 min-w-[220px] px-4 py-3 rounded-xl bg-black/60 border border-white/25 text-sm text-white"
+              />
+              <button
+                type="submit"
+                className="cx-chip cx-chip--active"
+                style={{ minHeight: '46px', padding: '0 22px', borderRadius: '8px' }}
+              >
+                Gabung Room
+              </button>
+            </div>
           </form>
         </div>
 
@@ -90,20 +100,22 @@ export default function WatchPartyLobbyPage() {
               Pilih film atau serial TV untuk ditonton bersama.
             </p>
 
-            <label className="block text-xs text-white/70 mb-1.5">Judul Room:</label>
+            <label htmlFor="wp-room-title" className="block text-xs text-white/75 mb-1.5">Judul Room:</label>
             <input
+              id="wp-room-title"
               type="text"
               value={roomTitle}
               onChange={(e) => setRoomTitle(e.target.value)}
               placeholder="Contoh: Malam Minggu Nonton Bareng!"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs sm:text-sm text-white mb-3 outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/25 text-xs sm:text-sm text-white mb-3"
             />
 
-            <label className="block text-xs text-white/70 mb-1.5">Pilih Film / Series:</label>
+            <label htmlFor="wp-media-select" className="block text-xs text-white/75 mb-1.5">Pilih Film / Series:</label>
             <select
+              id="wp-media-select"
               value={selectedSlug}
               onChange={(e) => setSelectedSlug(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs sm:text-sm text-white mb-4 outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/25 text-xs sm:text-sm text-white mb-4"
             >
               {catalog.map((c) => (
                 <option key={c.slug} value={c.slug}>

@@ -99,7 +99,7 @@ export default function WatchPartyRoomPage({
   };
 
   return (
-    <div className="pt-16 sm:pt-20 pb-12 px-4 sm:px-6 lg:px-10 max-w-[1600px] mx-auto">
+    <div className="pt-24 pb-12 px-4 sm:px-6 lg:px-10 mx-auto" style={{ maxWidth: '1600px' }}>
       {/* Top Room Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 py-3 mb-2 border-b border-white/10">
         <div className="flex items-center gap-3">
@@ -187,20 +187,27 @@ export default function WatchPartyRoomPage({
             ))}
           </div>
 
-          <form onSubmit={handleSendChat} className="p-3 border-t border-white/10 flex gap-2">
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ketik pesan ke room..."
-              className="flex-1 px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs text-white outline-none focus:border-primary"
-            />
-            <button
-              type="submit"
-              className="btn-gradient px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
-            >
-              Kirim
-            </button>
+          <form onSubmit={handleSendChat} className="p-3 border-t border-white/10 flex flex-col gap-1.5">
+            <label htmlFor="wp-chat-input" className="text-[11px] font-bold uppercase tracking-wider text-white/70">
+              Pesan Obrolan
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="wp-chat-input"
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Ketik pesan ke room..."
+                className="flex-1 px-3 py-2 rounded-xl bg-black/60 border border-white/25 text-xs text-white"
+              />
+              <button
+                type="submit"
+                className="cx-chip cx-chip--active"
+                style={{ minHeight: '36px', padding: '0 16px', borderRadius: '8px' }}
+              >
+                Kirim
+              </button>
+            </div>
           </form>
         </div>
       </div>

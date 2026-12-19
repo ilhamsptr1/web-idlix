@@ -1,20 +1,27 @@
-import type { Metadata } from 'next';
-import { Suspense } from 'react';
+import type { Metadata, Viewport } from 'next';
 import './idlix-core.css';
 import './idlix-player.css';
 import './apple-tv.css';
+import './cinex-theme.css';
 import { AppProvider } from '@/context/AppContext';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
 export const metadata: Metadata = {
-  title: 'IMovie: Nonton Film & Series Sub Indo Full HD Tanpa Iklan',
+  title: 'IMovie: Watch Free Movies, Series, Anime & Film Indonesia Sub Indo',
   description:
-    'Streaming film dan serial full movie dari era 90-an hingga sekarang dengan Subtitle Bahasa Indonesia, tanpa iklan.',
+    'Streaming film bioskop, serial TV, anime, K-Drama, dan film Indonesia full movie dengan Subtitle Bahasa Indonesia.',
   icons: {
     icon: [{ url: '/favicon-64.png', type: 'image/png' }],
     apple: '/apple-touch-icon.png'
   }
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0a0912',
+  colorScheme: 'dark',
+  width: 'device-width',
+  initialScale: 1
 };
 
 export default function RootLayout({
@@ -25,18 +32,16 @@ export default function RootLayout({
   return (
     <html lang="id" className="antialiased" suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content="dark" />
-        <link rel="icon" href="/favicon-64.png" type="image/png" />
-        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://images.metahub.space" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
-        <link rel="dns-prefetch" href="https://images.metahub.space" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800;900&display=swap"
+          rel="stylesheet"
+        />
       </head>
-      <body className="font-[family-name:var(--font-sans)] min-h-svh flex flex-col text-text-primary bg-bg-dark">
+      <body className="min-h-svh flex flex-col text-white" suppressHydrationWarning>
         <AppProvider>
-          <Suspense fallback={null}>
-            <SiteHeader />
-          </Suspense>
+          <SiteHeader />
           <main className="app-main flex-1">{children}</main>
           <SiteFooter />
         </AppProvider>
@@ -44,4 +49,3 @@ export default function RootLayout({
     </html>
   );
 }
-

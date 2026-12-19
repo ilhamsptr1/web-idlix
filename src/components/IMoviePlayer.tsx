@@ -1,8 +1,15 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { isIndonesian, type CatalogItem } from '@/lib/store';
+import type { CatalogItem } from '@/lib/store';
 import { useApp } from '@/context/AppContext';
+
+function isIndonesian(item: CatalogItem): boolean {
+  if (!item) return false;
+  const c = (item.country || '').toLowerCase();
+  const l = (item.originalLanguage || '').toLowerCase();
+  return c === 'indonesia' || c === 'id' || c.includes('indonesia') || l === 'id';
+}
 
 export interface ServerOption {
   id: string;
@@ -603,7 +610,7 @@ export default function IMoviePlayer({
         setActiveServerId((cur) => {
           const currentIndex = servers.findIndex((s) => s.id === cur);
           const next = servers[(currentIndex + 1) % servers.length];
-          showToast(`⚠️ Server kosong: beralih ke ${next.name}`);
+          showToast(`Server kosong: beralih ke ${next.name}`);
           return next.id;
         });
         markPlayerLoading();
@@ -861,249 +868,65 @@ export default function IMoviePlayer({
     showToast('Tautan berhasil disalin ke clipboard!');
   };
 
-  /* ========================================================================
-     CanonicalBannerView.xaml + CanonicalPanelView.xaml (When !isPlaying)
-     ======================================================================== */
   if (!isPlaying) {
-    return (
-      <section className="atv-hero-stage" aria-label={item.title}>
-        <img
-          alt={item.title}
-          className="atv-hero-backdrop cursor-pointer"
-          draggable={false}
-          src={item.backdrop || item.poster}
-          onClick={onStartPlay}
-          title={`Klik untuk memutar ${item.title}`}
-        />
-        <div className="atv-hero-vignette pointer-events-none" />
-
-        {/* CanonicalPanelView.xaml Unified Hero Lockup */}
-        <div className="absolute inset-x-0 bottom-0 z-20 px-6 lg:px-10 pb-6 sm:pb-8 flex flex-col justify-end pointer-events-none">
-          <div className="max-w-5xl pointer-events-none">
-            {/* Row 0: IMovie Badge */}
-            <div className="inline-flex items-center gap-2 mb-1.5 select-none">
-              <img src="/imovie-logo.png" alt="IMovie" className="h-4 w-auto" />
-              <span className="text-[11px] font-bold uppercase tracking-widest text-white/75">
-                {item.type === 'series' ? 'Series Original IMovie' : 'Film Pilihan IMovie'}
-              </span>
-            </div>
-
-            {/* Row 1: Title Logo or Bold Display Title */}
-            {item.logo ? (
-              <img
-                alt={item.title}
-                src={item.logo}
-                draggable={false}
-                className="max-h-14 sm:max-h-18 w-auto max-w-[340px] object-contain object-left mb-2.5 drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)] select-none"
-              />
-            ) : (
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white uppercase mb-2.5 drop-shadow-xl select-none">
-                {item.title}
-              </h1>
-            )}
-
-            {/* Row 2: Type · Genre · Official Rating Badge */}
-            <div className="flex items-center flex-wrap gap-2 text-xs sm:text-sm font-semibold text-white/90 mb-1.5 select-none">
-              <span>{item.type === 'series' ? 'Series' : 'Film'}</span>
-              {item.genres.slice(0, 3).map((g) => (
-                <React.Fragment key={g}>
-                  <span className="text-white/50">·</span>
-                  <span>{g}</span>
-                </React.Fragment>
-              ))}
-              <img
-                src={
-                  item.type === 'series'
-                    ? '/apple-tv-assets/MetadataBadge_TV-MA.svg'
-                    : '/apple-tv-assets/MetadataBadge_PG-13.svg'
-                }
-                alt="Rating"
-                className="atv-svg-badge ml-1"
-              />
-            </div>
-
-            {/* Row 2.5: Integrated Cast / Pemeran */}
-            {castNames.length > 0 && (
-              <p className="text-xs text-white/65 mb-2 flex items-center gap-1.5 flex-wrap select-none">
-                <span className="text-white/45 font-medium">Pemeran:</span>
-                <span className="text-white/90 font-medium">{castNames.join(', ')}</span>
-              </p>
-            )}
-
-            {/* Row 3: Clean Synopsis with MORE toggle */}
-            <div className="mb-2.5">
-              <p
-                className={`text-xs sm:text-[14px] text-white/80 leading-relaxed select-none ${
-                  expandOverview ? '' : 'line-clamp-3'
-                }`}
-              >
-                {cleanOverview}
-              </p>
-              {cleanOverview.length > 120 && (
-                <button
-                  type="button"
-                  onClick={() => setExpandOverview((v) => !v)}
-                  className="mt-1 px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white uppercase tracking-wider cursor-pointer pointer-events-auto"
-                >
-                  {expandOverview ? 'LESS' : 'MORE'}
-                </button>
-              )}
-            </div>
-
-            {/* Row 4: Authentic Metadata Badges */}
-            <div className="flex items-center flex-wrap gap-2.5 text-xs text-white/85 font-medium mb-4 select-none">
-              <span className="font-semibold text-white">{item.year}</span>
-              <span className="text-white/40">·</span>
-              <span>
-                {item.type === 'series'
-                  ? `${item.seasons?.length || 1} Seasons`
-                  : `${Math.floor(item.runtime / 60)}h ${item.runtime % 60}m`}
-              </span>
-              <span className="text-white/40">·</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-white">
-                <span className="text-[#f5c518]">★</span>
-                <span>{item.voteAverage || '7.5'}</span>
-                <span className="text-[10px] text-white/60">IMDb</span>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <img
-                  src="/apple-tv-assets/Common_Sense_onDark.svg"
-                  alt="Common Sense"
-                  className="atv-svg-badge"
-                />
-                <span>15+</span>
-              </span>
-              <img src="/apple-tv-assets/MetadataBadge_4k.svg" alt="4K" className="atv-svg-badge" />
-              <img src="/apple-tv-assets/MetadataBadge_DolbyVision.svg" alt="Dolby Vision" className="atv-svg-badge" />
-              <img src="/apple-tv-assets/MetadataBadge_DolbyAtmos.svg" alt="Dolby Atmos" className="atv-svg-badge" />
-              <img src="/apple-tv-assets/MetadataBadge_CC.svg" alt="CC" className="atv-svg-badge" />
-            </div>
-
-            {/* Row 5: Unified Single Master Action Bar */}
-            <div className="flex items-center flex-wrap gap-2.5 pt-1 pointer-events-auto">
-              <button
-                type="button"
-                onClick={onStartPlay}
-                className="atv-btn-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
-                style={{ height: '42px', padding: '0 22px', fontSize: '13.5px', fontWeight: 700 }}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M6 4l15 8-15 8V4z" />
-                </svg>
-                <span>
-                  {item.type === 'series'
-                    ? (seasonNumber > 1 || episodeNumber > 1)
-                      ? `Lanjutkan S${seasonNumber}:E${episodeNumber}`
-                      : `Putar S${seasonNumber}:E${episodeNumber}`
-                    : 'Tonton Film'}
-                </span>
-                {item.type === 'series' && (seasonNumber > 1 || episodeNumber > 1) && (
-                  <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] bg-black/15 text-black font-bold uppercase tracking-wider">
-                    Terakhir Ditonton
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openTrailer(item.title, item.trailerUrl)}
-                className="atv-btn-glass hover:scale-105 active:scale-95 transition-all"
-                style={{ height: '38px', padding: '0 16px', fontSize: '12.5px' }}
-              >
-                <span>🎬 Trailer</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleWatchlist(item.slug)}
-                className={`atv-liquid-pill ${inWatchlist ? 'atv-liquid-pill--active' : ''}`}
-                style={{ height: '38px', padding: '0 14px', fontSize: '12px' }}
-              >
-                <span>{inWatchlist ? '✓ Di Watchlist' : '+ Watchlist'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleDownload(item.slug)}
-                className={`atv-liquid-pill ${isDownloaded ? 'atv-liquid-pill--active' : ''}`}
-                style={{ height: '38px', padding: '0 14px', fontSize: '12px' }}
-              >
-                <span>{isDownloaded ? '↓ Tersimpan' : '↓ Unduh'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleFavourite(item.slug)}
-                className={`atv-liquid-pill ${inFavourites ? 'atv-liquid-pill--active' : ''}`}
-                style={{ height: '38px', padding: '0 14px', fontSize: '12px' }}
-              >
-                <span>{inFavourites ? '♥ Favorit' : '♡ Favorit'}</span>
-              </button>
-
-              {onStartWatchParty && (
-                <button
-                  type="button"
-                  onClick={onStartWatchParty}
-                  className="atv-liquid-pill hidden sm:inline-flex"
-                  style={{ height: '38px', padding: '0 14px', fontSize: '12px' }}
-                >
-                  <span>👥 SharePlay</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleShare}
-                className="atv-liquid-pill hidden sm:inline-flex"
-                style={{ height: '38px', padding: '0 14px', fontSize: '12px' }}
-              >
-                <span>↗ Bagikan</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
+    return null;
   }
 
   /* ========================================================================
-     ACTIVE CINEMA PLAYER STAGE (DynamicPlayerTabsContentView.xaml)
+     ACTIVE CINEMA PLAYER STAGE (Cinex Obsidian & Crimson Player Shell)
      ======================================================================== */
   return (
     <>
-      {/* Dimmer Overlay - fixed behind player, above page content. Click to wake. */}
       {dimmerActive && (
         <div
           onClick={() => {
             setDimmerActive(false);
-            showToast('💡 Lampu menyala');
+            showToast('Lampu layar kembali normal');
           }}
           className="fixed inset-0 cursor-pointer transition-opacity duration-500"
-          style={{ background: 'rgba(0,0,0,0.88)', zIndex: 28, backdropFilter: 'blur(4px)' }}
+          style={{ background: 'rgba(0,0,0,0.9)', zIndex: 28, backdropFilter: 'blur(4px)' }}
           title="Klik di area redup untuk menyalakan lampu"
         />
       )}
     <div
       id="player-section"
-      className="relative w-full bg-black border-b border-white/10 transition-all duration-500"
+      className="relative w-full border-b border-white/10 transition-all duration-500"
       style={{
-        paddingTop: '20px',
+        backgroundColor: '#0a0912',
+        paddingTop: onClosePlay ? '78px' : '16px',
         paddingBottom: '24px',
         position: 'relative',
         zIndex: dimmerActive ? 35 : 20
       }}
     >
-      <div className={theaterMode ? 'w-full max-w-[1800px] mx-auto px-2 sm:px-6' : 'max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10'}>
-        {/* Player bar: title, clear connection status, server pills, close */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3 py-2 border border-white/10 bg-[#161619]">
-          <div className="flex items-center gap-2 min-w-0">
-            <img src="/imovie-logo.png" alt="IMovie" className="h-4 w-auto shrink-0" />
+      <div className={theaterMode ? 'w-full mx-auto px-2 sm:px-6' : 'cx-container'} style={theaterMode ? { maxWidth: '1800px' } : undefined}>
+        {/* Player bar: back button, title, connection status, server pills, close */}
+        <div
+          className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl px-3 py-2.5 border border-white/10"
+          style={{ backgroundColor: '#12111c' }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            {onClosePlay && (
+              <button
+                type="button"
+                onClick={onClosePlay}
+                aria-label="Kembali ke detail"
+                className="cx-sort-pill"
+                style={{ minHeight: '32px', padding: '0 12px', gap: '5px' }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+                <span>Detail</span>
+              </button>
+            )}
+            <img src="/imovie-logo.png" alt="IMovie" width={20} height={20} className="h-4 w-auto shrink-0" />
             <div className="min-w-0">
               <div className="text-sm font-semibold text-white truncate">
                 {item.title}
                 {isSeries ? ` · S${seasonNumber}:E${episodeNumber}` : ''}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-white/55">
+              <div className="flex items-center gap-1.5 text-[11px] text-white/60">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     playerStatus === 'ready'
@@ -1123,7 +946,7 @@ export default function IMoviePlayer({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center flex-wrap gap-1.5 shrink-0">
             {/* If Series: Episode & Season Quick Selector Button */}
             {isSeries && (
               <div className="flex items-center gap-1 mr-1">
@@ -1135,9 +958,10 @@ export default function IMoviePlayer({
                       onSelectEpisode?.(prevEpisodeInfo.season, prevEpisodeInfo.episode);
                       showToast(`Beralih ke S${prevEpisodeInfo.season}:E${prevEpisodeInfo.episode}`);
                     }}
-                    className="flex items-center gap-1 px-2.5 h-8 rounded-full text-xs font-semibold bg-white/10 text-white/80 hover:bg-white/20 transition cursor-pointer"
+                    className="cx-sort-pill"
+                    style={{ minHeight: '32px', padding: '0 10px', gap: '4px' }}
                   >
-                    <span>⏮</span>
+                    <span aria-hidden="true">&lsaquo;</span>
                     <span className="hidden md:inline">{prevEpisodeInfo.label}</span>
                   </button>
                 )}
@@ -1147,15 +971,11 @@ export default function IMoviePlayer({
                   title="Pilih Season & Episode"
                   data-testid="choose-episode-btn"
                   onClick={() => setShowEpisodeModal((v) => !v)}
-                  className={`flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-bold transition cursor-pointer ${
-                    showEpisodeModal
-                      ? 'bg-[#0a84ff] text-white shadow-[0_0_14px_rgba(10,132,255,0.7)]'
-                      : 'bg-[#0a84ff]/20 text-[#64b5ff] border border-[#0a84ff]/40 hover:bg-[#0a84ff]/35'
-                  }`}
+                  className={`cx-sort-pill ${showEpisodeModal ? 'cx-sort-pill--active' : ''}`}
+                  style={{ minHeight: '32px', padding: '0 12px', gap: '6px' }}
                 >
-                  <span>📺</span>
                   <span>S{seasonNumber}:E{episodeNumber}</span>
-                  <span className="text-[10px] opacity-75 hidden sm:inline">Pilih Episode ▾</span>
+                  <span className="text-[10px] opacity-80 hidden sm:inline">Episodes</span>
                 </button>
 
                 {nextEpisodeInfo && (
@@ -1166,11 +986,12 @@ export default function IMoviePlayer({
                       onSelectEpisode?.(nextEpisodeInfo.season, nextEpisodeInfo.episode);
                       showToast(`Beralih ke S${nextEpisodeInfo.season}:E${nextEpisodeInfo.episode}`);
                     }}
-                    className="flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-bold bg-[#0a84ff] text-white hover:bg-[#0071e3] shadow-[0_0_12px_rgba(10,132,255,0.6)] transition cursor-pointer"
+                    className="cx-sort-pill cx-sort-pill--active"
+                    style={{ minHeight: '32px', padding: '0 12px', gap: '4px' }}
                   >
                     <span className="hidden sm:inline">Next:</span>
                     <span>{nextEpisodeInfo.label}</span>
-                    <span>⏭</span>
+                    <span aria-hidden="true">&rsaquo;</span>
                   </button>
                 )}
               </div>
@@ -1185,19 +1006,19 @@ export default function IMoviePlayer({
                 setShowCcPanel((v) => !v);
                 setShowEpisodeModal(false);
               }}
-              className={`flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-semibold transition cursor-pointer ${
-                showCcPanel
-                  ? 'bg-[#0a84ff] text-white shadow-[0_0_12px_rgba(10,132,255,0.7)]'
-                  : activeSubLang !== 'off'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
-                  : 'bg-white/10 text-white/75 hover:bg-white/20'
-              }`}
+              className={`cx-sort-pill ${showCcPanel ? 'cx-sort-pill--active' : ''}`}
+              style={{
+                minHeight: '32px',
+                padding: '0 12px',
+                gap: '6px',
+                borderColor: !showCcPanel && activeSubLang !== 'off' ? 'rgba(52, 211, 153, 0.45)' : undefined,
+                color: !showCcPanel && activeSubLang !== 'off' ? '#6ee7b7' : undefined
+              }}
             >
-              <span>💬</span>
+              <span>CC</span>
               <span>
-                {activeSubLang === 'id' ? 'Sub Indo: Aktif' : activeSubLang === 'en' ? 'Sub: English' : 'Sub: Mati'}
+                {activeSubLang === 'id' ? 'Sub Indo' : activeSubLang === 'en' ? 'English' : 'Off'}
               </span>
-              <span className="text-[10px] opacity-75">▾</span>
             </button>
 
             {servers.map((srv, i) => {
@@ -1207,6 +1028,7 @@ export default function IMoviePlayer({
                   key={srv.id}
                   type="button"
                   title={srv.name}
+                  aria-label={`Pilih ${srv.name}`}
                   data-testid={`server-btn-${srv.id}`}
                   onClick={() => {
                     userPickedServer.current = true;
@@ -1219,35 +1041,32 @@ export default function IMoviePlayer({
                         ? `${srv.name} · Sub Indo Otomatis Aktif`
                         : srv.id === 'vidsrc-sh' || srv.id === 'autoembed'
                         ? `${srv.name} · Cek CC Player / Sub Indo HUD`
-                        : `${srv.name} · Tekan ▶ Putar Sub Indo`;
+                        : `${srv.name} · Tekan Putar Sub Indo`;
                     showToast(toastText);
                   }}
-                  className={`px-3 h-8 rounded-full text-xs font-semibold transition-colors ${
-                    active ? 'bg-[#0a84ff] text-white' : 'bg-white/10 text-white/75 hover:bg-white/20'
-                  }`}
+                  className={`cx-sort-pill ${active ? 'cx-sort-pill--active' : ''}`}
+                  style={{ minHeight: '32px', minWidth: '32px', padding: '0 10px' }}
                 >
                   {i + 1}
                 </button>
               );
             })}
-            {/* Dimmer button (Redupkan Lampu) */}
+
+            {/* Dimmer button */}
             <button
               type="button"
               title={dimmerActive ? 'Nyalakan Lampu' : 'Redupkan Lampu (Dimmer Mode)'}
               onClick={() => {
                 const next = !dimmerActive;
                 setDimmerActive(next);
-                showToast(next ? '🌑 Lampu diredupkan' : '💡 Lampu menyala');
+                showToast(next ? 'Lampu latar diredupkan' : 'Lampu latar menyala');
               }}
-              className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-xs font-semibold transition-all ${
-                dimmerActive
-                  ? 'bg-amber-400 text-black shadow-[0_0_14px_rgba(251,191,36,0.7)]'
-                  : 'bg-white/10 text-white/75 hover:bg-white/20'
-              }`}
+              className={`cx-sort-pill ${dimmerActive ? 'cx-sort-pill--active' : ''}`}
+              style={{ minHeight: '32px', padding: '0 11px' }}
             >
-              <span>{dimmerActive ? '💡' : '🌑'}</span>
-              <span className="hidden sm:inline">{dimmerActive ? 'Lampu' : 'Redup'}</span>
+              <span>{dimmerActive ? 'Lights On' : 'Dim'}</span>
             </button>
+
             {/* Theater Mode button */}
             <button
               type="button"
@@ -1255,26 +1074,25 @@ export default function IMoviePlayer({
               onClick={() => {
                 const next = !theaterMode;
                 setTheaterMode(next);
-                showToast(next ? '🎬 Theater Mode aktif' : '🎬 Theater Mode normal');
+                showToast(next ? 'Theater Mode aktif' : 'Theater Mode normal');
               }}
-              className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-xs font-semibold transition-all ${
-                theaterMode
-                  ? 'bg-[#0a84ff] text-white shadow-[0_0_14px_rgba(10,132,255,0.7)]'
-                  : 'bg-white/10 text-white/75 hover:bg-white/20'
-              }`}
+              className={`cx-sort-pill ${theaterMode ? 'cx-sort-pill--active' : ''}`}
+              style={{ minHeight: '32px', padding: '0 11px', gap: '5px' }}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="2" y="3" width="20" height="18" rx="2" />
                 <path d="M8 21V3M16 21V3" />
               </svg>
               <span className="hidden sm:inline">Theater</span>
             </button>
+
             {onClosePlay && (
               <button
                 type="button"
                 onClick={onClosePlay}
-                aria-label="Tutup"
-                className="ml-1 w-8 h-8 rounded-full bg-white/10 text-white/80 hover:bg-white/20"
+                aria-label="Tutup pemutar"
+                className="cx-sort-pill"
+                style={{ minHeight: '32px', minWidth: '32px', padding: '0 9px' }}
               >
                 ✕
               </button>
@@ -1336,7 +1154,8 @@ export default function IMoviePlayer({
                     setShowEpisodeModal(false);
                     showToast(`Memutar S${nextEpisodeInfo.season}:E${nextEpisodeInfo.episode}`);
                   }}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0a84ff] hover:bg-[#0071e3] text-white text-xs font-bold transition shadow shrink-0 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold transition shadow shrink-0 cursor-pointer"
+                    style={{ backgroundColor: '#e11d2e' }}
                 >
                   Putar Selanjutnya
                 </button>
@@ -1390,9 +1209,10 @@ export default function IMoviePlayer({
                       }}
                       className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
                         isActive
-                          ? 'bg-[#0a84ff] text-white shadow-[0_0_12px_rgba(10,132,255,0.7)] ring-2 ring-white/50'
+                          ? 'text-white ring-2 ring-white/50'
                           : 'bg-white/8 text-white/80 hover:bg-white/20 hover:text-white border border-white/10'
                       }`}
+                      style={isActive ? { backgroundColor: '#e11d2e' } : undefined}
                     >
                       <span>Eps {ep.episodeNumber}</span>
                       {ep.title && ep.title !== `Episode ${ep.episodeNumber}` && (
@@ -1418,7 +1238,6 @@ export default function IMoviePlayer({
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                  <span>💬</span>
                   <span>Pengaturan Subtitle &amp; Audio (CC) · {item.title}</span>
                 </span>
                 <span
@@ -1431,14 +1250,15 @@ export default function IMoviePlayer({
                   }`}
                 >
                   {subStatus === 'ready'
-                    ? `✓ Subtitle ${activeSubLang === 'id' ? 'Indonesia' : 'English'} Siap (${realCues.length} Teks)`
+                    ? `Subtitle ${activeSubLang === 'id' ? 'Indonesia' : 'English'} Siap (${realCues.length} Teks)`
                     : subStatus === 'loading'
-                    ? '⏳ Mengunduh Subtitle...'
+                    ? 'Mengunduh Subtitle...'
                     : 'Belum Ada Subtitle'}
                 </span>
               </div>
               <button
                 type="button"
+                aria-label="Tutup panel subtitle"
                 onClick={() => setShowCcPanel(false)}
                 className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white flex items-center justify-center text-xs cursor-pointer"
               >
@@ -1459,11 +1279,12 @@ export default function IMoviePlayer({
                     }}
                     className={`px-3 py-2 rounded-xl text-left font-bold flex items-center justify-between transition cursor-pointer ${
                       activeSubLang === 'id'
-                        ? 'bg-[#0a84ff] text-white shadow-md'
+                        ? 'text-white shadow-md'
                         : 'bg-white/8 text-white/80 hover:bg-white/15'
                     }`}
+                    style={activeSubLang === 'id' ? { backgroundColor: '#e11d2e' } : undefined}
                   >
-                    <span>🇮🇩 Bahasa Indonesia (Sub Indo)</span>
+                    <span>ID · Bahasa Indonesia (Sub Indo)</span>
                     {activeSubLang === 'id' && <span>✓</span>}
                   </button>
                   <button
@@ -1474,11 +1295,12 @@ export default function IMoviePlayer({
                     }}
                     className={`px-3 py-2 rounded-xl text-left font-bold flex items-center justify-between transition cursor-pointer ${
                       activeSubLang === 'en'
-                        ? 'bg-[#0a84ff] text-white shadow-md'
+                        ? 'text-white shadow-md'
                         : 'bg-white/8 text-white/80 hover:bg-white/15'
                     }`}
+                    style={activeSubLang === 'en' ? { backgroundColor: '#e11d2e' } : undefined}
                   >
-                    <span>🇬🇧 English (CC/SDH)</span>
+                    <span>EN · English (CC/SDH)</span>
                     {activeSubLang === 'en' && <span>✓</span>}
                   </button>
                   <button
@@ -1512,9 +1334,10 @@ export default function IMoviePlayer({
                         onClick={() => updateSubtitleConfig(sz, ccColor, lbl)}
                         className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                           ccSize === sz
-                            ? 'bg-[#0a84ff] text-white font-bold'
+                            ? 'text-white font-bold'
                             : 'bg-white/8 text-white/70 hover:bg-white/15'
                         }`}
+                        style={ccSize === sz ? { backgroundColor: '#e11d2e' } : undefined}
                       >
                         {lbl}
                       </button>
@@ -1631,8 +1454,8 @@ export default function IMoviePlayer({
                   </div>
                 </div>
 
-                <div className="mt-3 p-2 rounded-lg bg-[#0a84ff]/10 border border-[#0a84ff]/20 text-[11px] text-white/80 leading-relaxed">
-                  💡 <strong>Info Server:</strong> Server 1 (Cinema HD) sudah menyertakan subtitle Indonesia terpasang otomatis. Pada Server 2 (MultiEmbed), Anda juga dapat klik tombol <strong>[CC]</strong> di pojok kanan bawah video player bawaan.
+                <div className="mt-3 p-2 rounded-lg border border-white/15 text-[11px] text-white/80 leading-relaxed" style={{ backgroundColor: 'rgba(225, 29, 46, 0.1)' }}>
+                  <strong>Info Server:</strong> Server 1 sudah menyertakan subtitle Indonesia terpasang otomatis. Pada MultiEmbed, Anda juga dapat klik tombol <strong>[CC]</strong> di pojok kanan bawah video player bawaan.
                 </div>
               </div>
             </div>
@@ -1717,13 +1540,13 @@ export default function IMoviePlayer({
                   type="button"
                   onClick={() => {
                     setHudOverride((v) => !v);
-                    showToast(hudOverride ? 'Sub Indo bawaan VidSrc dipakai' : 'Sub Indo IMovie aktif: tekan ▶ Putar saat film mulai');
+                    showToast(hudOverride ? 'Sub Indo bawaan VidSrc dipakai' : 'Sub Indo IMovie aktif: tekan Putar saat film mulai');
                   }}
                   title="Jika subtitle Indonesia bawaan player tidak muncul, pakai subtitle IMovie"
                   className="absolute top-2 left-2 z-[45] h-8 px-3 rounded-full text-[11px] font-bold text-white border border-white/25 backdrop-blur-xl cursor-pointer"
                   style={{ background: 'rgba(12, 14, 20, 0.85)' }}
                 >
-                  {hudOverride ? '↩ Pakai Sub Bawaan' : '💬 Sub Indo tidak muncul?'}
+                  {hudOverride ? 'Pakai Sub Bawaan' : 'CC · Sub Indo Alternatif'}
                 </button>
               )}
               {hudAllowedOnServer && (
@@ -1759,7 +1582,7 @@ export default function IMoviePlayer({
                     style={{ background: 'rgba(12, 14, 20, 0.92)' }}
                   >
                     <span className="text-[10px] font-bold text-white/90 flex items-center gap-1">
-                      <span>🇮🇩</span>
+                      <span>ID</span>
                       <span>Sub Indo:</span>
                     </span>
                     <button
@@ -1859,8 +1682,7 @@ export default function IMoviePlayer({
                     </div>
                   ) : (item.country === 'Indonesia' || item.originalLanguage === 'id') ? (
                     <div className="px-3.5 py-1.5 rounded-full bg-black/85 border border-amber-500/40 text-amber-300 text-xs font-semibold shadow-lg backdrop-blur-md flex items-center gap-2 pointer-events-auto">
-                      <span>🇮🇩</span>
-                      <span>Film Produksi Indonesia · Audio Asli Bahasa Indonesia</span>
+                      <span>ID · Film Produksi Indonesia (Audio Asli Bahasa Indonesia)</span>
                     </div>
                   ) : null}
                 </div>
@@ -2110,8 +1932,9 @@ export default function IMoviePlayer({
 
               {showCustomUrlModal && (
                 <div className="absolute top-14 right-3 z-30 w-80 bg-[#1c1c1e]/95 border border-white/15 rounded-2xl p-4 shadow-2xl backdrop-blur-xl text-xs text-white">
-                  <p className="font-bold mb-2">Custom HLS / MP4 URL:</p>
+                  <label htmlFor="custom-stream-url" className="font-bold mb-2 block">Custom HLS / MP4 URL:</label>
                   <input
+                    id="custom-stream-url"
                     type="text"
                     value={customStreamUrl}
                     onChange={(e) => setCustomStreamUrl(e.target.value)}
@@ -2135,11 +1958,9 @@ export default function IMoviePlayer({
 
         {/* Title-Matched Full Movie Verification & Server Status Bar */}
         <div
-          className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5 border border-white/12 text-xs"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5 border border-white/10 text-xs"
           style={{
-            background: 'rgba(22, 22, 26, 0.88)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)'
+            background: '#12111c'
           }}
         >
           <div className="flex items-center flex-wrap gap-2">
@@ -2151,8 +1972,8 @@ export default function IMoviePlayer({
             </span>
             <span className="text-white/60">
               {item.country === 'Indonesia' || item.originalLanguage === 'id'
-                ? '🎬 Server 1 (Cinema HD Clean) & Server 2 (MultiEmbed HD) dioptimalkan untuk Film Indonesia. Audio asli Bahasa Indonesia aktif.'
-                : '💬 Subtitle Bahasa Indonesia (Sub Indo): Aktif otomatis di Server 1 & Server 2. Klik tombol 💬 Sub Indo di bar atas player untuk mengatur ukuran, warna, atau sinkronisasi delay.'}
+                ? 'Server 1 & Server 2 dioptimalkan untuk Film Indonesia dengan audio asli Bahasa Indonesia.'
+                : 'Subtitle Bahasa Indonesia (Sub Indo) aktif di Server 1 & Server 2. Buka tombol CC di atas player untuk ukuran, warna, atau delay.'}
             </span>
           </div>
 
@@ -2167,9 +1988,10 @@ export default function IMoviePlayer({
                 retryPlayer();
                 showToast(`Beralih ke ${nextServer.name}`);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0a84ff]/20 hover:bg-[#0a84ff]/40 text-[#47a1ff] border border-[#0a84ff]/40 font-semibold text-[11px] transition-all cursor-pointer"
+              className="cx-sort-pill cx-sort-pill--active"
+              style={{ minHeight: '30px', padding: '0 12px' }}
             >
-              <span>🔄 Ganti Server</span>
+              <span>Ganti Server</span>
             </button>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -2193,11 +2015,8 @@ export default function IMoviePlayer({
                       onSelectEpisode?.(seasonNumber, ep.episodeNumber);
                       showToast(`Memutar S${seasonNumber}:E${ep.episodeNumber}`);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      isActive
-                        ? 'bg-[#0a84ff] text-white ring-1 ring-white/50 shadow-md scale-105'
-                        : 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white'
-                    }`}
+                    className={`cx-sort-pill ${isActive ? 'cx-sort-pill--active' : ''}`}
+                    style={{ minHeight: '28px', padding: '0 10px' }}
                   >
                     Eps {ep.episodeNumber}
                   </button>
@@ -2210,10 +2029,11 @@ export default function IMoviePlayer({
                     onSelectEpisode?.(nextEpisodeInfo.season, nextEpisodeInfo.episode);
                     showToast(`Memutar S${nextEpisodeInfo.season}:E${nextEpisodeInfo.episode}`);
                   }}
-                  className="ml-auto px-3.5 py-1.5 rounded-lg bg-[#0a84ff] hover:bg-[#0071e3] text-white text-xs font-bold transition cursor-pointer shadow flex items-center gap-1.5"
+                  className="ml-auto cx-sort-pill cx-sort-pill--active"
+                  style={{ minHeight: '30px', padding: '0 14px', gap: '6px' }}
                 >
                   <span>Episode Selanjutnya ({nextEpisodeInfo.label})</span>
-                  <span>⏭</span>
+                  <span aria-hidden="true">&rsaquo;</span>
                 </button>
               )}
             </div>
