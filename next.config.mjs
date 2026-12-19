@@ -28,14 +28,14 @@ const nextConfig = {
         ]
       },
       {
-        // Apply to all routes
         source: '/(.*)',
         headers: [
-          // Block the page itself from being embedded in other sites (clickjacking protection)
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          // Prevent MIME type sniffing
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "frame-ancestors 'self' https://ilhammsptr.web.id https://www.ilhammsptr.web.id https://*.ilhamsptr.workers.dev http://localhost:* http://127.0.0.1:*"
+          },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
-          // Allow embedding third-party iframes (video players) but disallow new popups from inside them
           {
             key: 'Permissions-Policy',
             value: 'popup=(self), autoplay=(self *), fullscreen=(self *)'
