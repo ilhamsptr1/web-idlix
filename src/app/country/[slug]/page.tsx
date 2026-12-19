@@ -1,5 +1,5 @@
 import React from 'react';
-import { getInitialBrowserCatalog, getLeanCatalog } from '@/lib/store';
+import { getCatalogCountries, getInitialBrowserCatalog } from '@/lib/store';
 import CatalogBrowser from '@/components/CatalogBrowser';
 
 const SLUG_TO_COUNTRY: Record<string, string> = {
@@ -38,7 +38,7 @@ export default async function CountryDetailPage(context: {
   });
 
   const priority = ['Indonesia', 'United States', 'South Korea', 'Japan', 'United Kingdom'];
-  const others = Array.from(new Set(getLeanCatalog().map((x) => x.country))).filter(
+  const others = getCatalogCountries().filter(
     (c): c is string => Boolean(c) && !priority.includes(c)
   );
   const chips = [...priority, ...others];

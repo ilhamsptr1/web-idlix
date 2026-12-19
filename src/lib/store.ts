@@ -96,9 +96,38 @@ export interface WatchPartyRoom {
   createdAt: string;
 }
 
-// Full 543+ item catalog loaded from catalog.json + live global Cinemeta discovery
-const runtimeCatalog: CatalogItem[] = [...(catalogData as CatalogItem[])];
-let cachedLeanCatalog: CatalogItem[] | null = null;
+const runtimeCatalog: CatalogItem[] = catalogData as CatalogItem[];
+let slugIndex: Map<string, CatalogItem> | null = null;
+let imdbIndex: Map<string, CatalogItem> | null = null;
+let cachedCountries: string[] | null = null;
+
+function ensureIndexes() {
+  if (slugIndex && imdbIndex) return;
+  slugIndex = new Map<string, CatalogItem>();
+  imdbIndex = new Map<string, CatalogItem>();
+  for (let i = 0; i < runtimeCatalog.length; i++) {
+    const it = runtimeCatalog[i];
+    if (it.slug) slugIndex.set(it.slug, it);
+    if (it.id) slugIndex.set(it.id, it);
+    if (it.imdbId && !imdbIndex.has(it.imdbId)) imdbIndex.set(it.imdbId, it);
+  }
+}
+
+export function toLeanItem(it: CatalogItem): CatalogItem {
+  return {
+    ...it,
+    overview: it.overview ? it.overview.slice(0, 90) : '',
+    tagline: '',
+    cast: [],
+    seasons: [],
+    streams: {
+      hlsUrl: '',
+      backupHlsUrl: '',
+      mp4Url: '',
+      durationSec: 0
+    }
+  };
+}
 
 export interface HomeCuratedData {
   homeCatalog: CatalogItem[];
@@ -171,10 +200,10 @@ export function normalizeGenre(genre: string): string {
 export function getSmartRecommendations(item: CatalogItem, limit: number = 16): CatalogItem[] {
   if (!item) return [];
 
-  const full = getLeanCatalog();
   const isCurrentIndo = isIndonesian(item);
   const currentGenres = new Set((item.genres || []).map(normalizeGenre));
   const currentDirector = (item.director || '').toLowerCase().trim();
+  const hasRealDirector = Boolean(currentDirector && currentDirector !== 'imovie studio');
   const currentYear = Number(item.year) || 2024;
 
   const stopwords = new Set([
@@ -187,17 +216,20 @@ export function getSmartRecommendations(item: CatalogItem, limit: number = 16): 
     .split(/\s+/)
     .filter((w) => w.length > 2 && !stopwords.has(w));
 
-  const candidates = full.filter((x) => x.slug !== item.slug && x.type === item.type);
+  const top: Array<{ item: CatalogItem; score: number }> = [];
+  let minTopScore = -Infinity;
 
-  const scored = candidates.map((cand) => {
+  for (let i = 0; i < runtimeCatalog.length; i++) {
+    const cand = runtimeCatalog[i];
+    if (cand.slug === item.slug || cand.type !== item.type) continue;
+
     let score = 0;
     const candIndo = isIndonesian(cand);
-    const candGenres = (cand.genres || []).map(normalizeGenre);
+    const candGenres = cand.genres || [];
 
-    // 1. Genre alignment
     let genreMatches = 0;
-    for (const g of candGenres) {
-      if (currentGenres.has(g)) {
+    for (let g = 0; g < candGenres.length; g++) {
+      if (currentGenres.has(normalizeGenre(candGenres[g]))) {
         score += 30;
         genreMatches++;
       }
@@ -205,71 +237,74 @@ export function getSmartRecommendations(item: CatalogItem, limit: number = 16): 
     if (genreMatches >= 2) score += 25;
     if (genreMatches >= 3) score += 20;
 
-    // 2. Cultural & Regional Context Balancing (avoid dumping random Indonesian movies on Hollywood titles)
     if (isCurrentIndo) {
       if (candIndo) {
-        score += 35; // boost Indonesian content for Indonesian film viewers
-      } else {
-        if (genreMatches >= 2) score += 15;
+        score += 35;
+      } else if (genreMatches >= 2) {
+        score += 15;
       }
+    } else if (!candIndo) {
+      score += 45;
+    } else if (cand.slug === 'the-raid-redemption-2012' || cand.slug === 'the-raid-2-berandal-2014' || cand.slug === 'the-big-4-2022') {
+      score += 15;
     } else {
-      if (!candIndo) {
-        score += 45; // prioritize global / Hollywood titles for global films
-      } else {
-        // Severe penalty for Indonesian title when watching global film,
-        // unless it's a world-famous crossover title (e.g. The Raid)
-        if (cand.slug.includes('the-raid') || cand.slug.includes('the-big-4')) {
-          score += 15;
-        } else {
-          score -= 60;
+      score -= 60;
+    }
+
+    if (top.length >= limit && score + 135 <= minTopScore) {
+      continue;
+    }
+
+    if (hasRealDirector && cand.director && cand.director.toLowerCase().trim() === currentDirector) {
+      score += 50;
+    }
+
+    if (currentKeywords.length > 0) {
+      const slugLow = cand.slug.toLowerCase();
+      for (let k = 0; k < currentKeywords.length; k++) {
+        if (slugLow.includes(currentKeywords[k])) {
+          score += 55;
+          break;
         }
       }
     }
 
-    // 3. Director Match (e.g. Christopher Nolan, Denis Villeneuve, Joko Anwar)
-    if (
-      currentDirector &&
-      currentDirector !== 'imovie studio' &&
-      cand.director &&
-      cand.director.toLowerCase().trim() === currentDirector
-    ) {
-      score += 50;
-    }
-
-    // 4. Franchise / Sequel / Keyword Match (e.g. Dune, Spider-Man, Pengabdi Setan)
-    for (const kw of currentKeywords) {
-      if (cand.title.toLowerCase().includes(kw) || cand.slug.toLowerCase().includes(kw)) {
-        score += 55;
-        break;
-      }
-    }
-
-    // 5. Rating & Acclaim (favor titles with real positive reception)
-    const rating = parseFloat(cand.voteAverage || '0');
+    const rating = Number(cand.voteAverage) || 0;
     if (rating >= 8.5) score += 25;
     else if (rating >= 7.5) score += 15;
     else if (rating >= 6.5) score += 8;
 
-    // 6. Year proximity (similar aesthetic / cinematic era)
-    const candYear = Number(cand.year) || 2024;
-    const yearDiff = Math.abs(currentYear - candYear);
+    const yearDiff = Math.abs(currentYear - (Number(cand.year) || 2024));
     if (yearDiff <= 3) score += 12;
     else if (yearDiff <= 8) score += 6;
 
-    // 7. Visual assets check
-    if (cand.poster && cand.poster.startsWith('http')) score += 5;
-    if (cand.backdrop && cand.backdrop.startsWith('http')) score += 5;
+    if (cand.poster && cand.poster.charCodeAt(0) === 104) score += 5;
+    if (cand.backdrop && cand.backdrop.charCodeAt(0) === 104) score += 5;
 
-    return { item: cand, score };
-  });
+    if (top.length < limit) {
+      top.push({ item: cand, score });
+      if (top.length === limit) {
+        top.sort((a, b) => b.score - a.score);
+        minTopScore = top[limit - 1].score;
+      }
+    } else if (score > minTopScore) {
+      top[limit - 1] = { item: cand, score };
+      for (let j = limit - 1; j > 0 && top[j].score > top[j - 1].score; j--) {
+        const tmp = top[j];
+        top[j] = top[j - 1];
+        top[j - 1] = tmp;
+      }
+      minTopScore = top[limit - 1].score;
+    }
+  }
 
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((s) => s.item);
+  top.sort((a, b) => b.score - a.score);
+  return top.map((s) => toLeanItem(s.item));
 }
 
 export function getHomeCuratedData(): HomeCuratedData {
-  if (!cachedHomeData || process.env.NODE_ENV !== 'production') {
-    const fullCatalog = getLeanCatalog();
+  if (!cachedHomeData) {
+    const fullCatalog = runtimeCatalog;
     let indoCount = 0;
     let count1990s = 0;
     let count2000s = 0;
@@ -282,6 +317,12 @@ export function getHomeCuratedData(): HomeCuratedData {
     const era2010s: CatalogItem[] = [];
     const era2020s: CatalogItem[] = [];
     const seriesItems: CatalogItem[] = [];
+    const asianCinema: CatalogItem[] = [];
+    const horrorList: CatalogItem[] = [];
+    const comedyRomance: CatalogItem[] = [];
+    const animationList: CatalogItem[] = [];
+    const actionSciFi: CatalogItem[] = [];
+    const crimeMystery: CatalogItem[] = [];
 
     const isMainstreamMovie = (x: CatalogItem) =>
       x.type === 'movie' &&
@@ -359,6 +400,10 @@ export function getHomeCuratedData(): HomeCuratedData {
       'di-ambang-kematian-2023'
     ];
 
+    const priorityGlobalSet = new Set(priorityGlobalSlugs);
+    const prioritySeriesSet = new Set(prioritySeriesSlugs);
+    const priorityIndoSet = new Set(priorityIndoSlugs);
+
     const priorityGlobalItems: CatalogItem[] = [];
     const prioritySeriesItems: CatalogItem[] = [];
     const priorityIndoItems: CatalogItem[] = [];
@@ -366,107 +411,96 @@ export function getHomeCuratedData(): HomeCuratedData {
     for (let i = 0; i < fullCatalog.length; i++) {
       const it = fullCatalog[i];
       const isIndo = isIndonesian(it);
+      const rating = Number(it.voteAverage) || 0;
+      const genres = it.genres || [];
 
       if (isIndo) {
         indoCount++;
-        if (indonesianItems.length < 50) indonesianItems.push(it);
+        if (indonesianItems.length < 80) indonesianItems.push(it);
       }
-      if (it.type === 'series' && seriesItems.length < 30) {
+      if (it.type === 'series' && seriesItems.length < 50) {
         seriesItems.push(it);
       }
 
       if (it.year >= 1990 && it.year <= 1999) {
         count1990s++;
-        if (isMainstreamMovie(it) && (!isIndo || parseFloat(it.voteAverage || '0') < 9.0) && era1990s.length < 24) {
+        if (era1990s.length < 30 && isMainstreamMovie(it) && (!isIndo || rating < 9.0)) {
           era1990s.push(it);
         }
       } else if (it.year >= 2000 && it.year <= 2009) {
         count2000s++;
-        if (isMainstreamMovie(it) && (!isIndo || parseFloat(it.voteAverage || '0') < 9.0) && era2000s.length < 24) {
+        if (era2000s.length < 30 && isMainstreamMovie(it) && (!isIndo || rating < 9.0)) {
           era2000s.push(it);
         }
       } else if (it.year >= 2010 && it.year <= 2019) {
         count2010s++;
-        if (isMainstreamMovie(it) && (!isIndo || parseFloat(it.voteAverage || '0') < 9.0) && era2010s.length < 24) {
+        if (era2010s.length < 30 && isMainstreamMovie(it) && (!isIndo || rating < 9.0)) {
           era2010s.push(it);
         }
-      } else if (it.year >= 2020 && it.year <= 2025) {
+      } else if (it.year >= 2020 && it.year <= 2026) {
         count2020s++;
-        if (isMainstreamMovie(it) && (!isIndo || parseFloat(it.voteAverage || '0') < 9.0) && era2020s.length < 24) {
+        if (era2020s.length < 30 && isMainstreamMovie(it) && (!isIndo || rating < 9.0)) {
           era2020s.push(it);
         }
       }
 
-      if (priorityGlobalSlugs.includes(it.slug)) {
-        priorityGlobalItems.push(it);
+      if (
+        asianCinema.length < 60 &&
+        (it.country === 'Japan' ||
+          it.originalLanguage === 'ja' ||
+          it.country === 'South Korea' ||
+          it.country === 'KR' ||
+          it.originalLanguage === 'ko')
+      ) {
+        asianCinema.push(it);
       }
-      if (prioritySeriesSlugs.includes(it.slug)) {
-        prioritySeriesItems.push(it);
+
+      let hasHorror = false;
+      let hasComedyRom = false;
+      let hasAnim = false;
+      let hasActionSci = false;
+      let hasCrimeMys = false;
+      for (let g = 0; g < genres.length; g++) {
+        const gn = genres[g];
+        if (gn === 'Horror' || gn === 'Kengerian') hasHorror = true;
+        else if (gn === 'Comedy' || gn === 'Romance' || gn === 'Komedi' || gn === 'Romantis') hasComedyRom = true;
+        else if (gn === 'Animation' || gn === 'Anime') hasAnim = true;
+        else if (gn === 'Action' || gn === 'Sci-Fi' || gn === 'Aksi' || gn === 'Petualangan') hasActionSci = true;
+        else if (gn === 'Crime' || gn === 'Mystery') hasCrimeMys = true;
       }
-      if (priorityIndoSlugs.includes(it.slug)) {
-        priorityIndoItems.push(it);
-      }
+
+      if (horrorList.length < 70 && hasHorror && rating >= 5.5) horrorList.push(it);
+      if (comedyRomance.length < 70 && hasComedyRom && !hasHorror && rating >= 6.0) comedyRomance.push(it);
+      if (animationList.length < 70 && hasAnim) animationList.push(it);
+      if (actionSciFi.length < 80 && it.type === 'movie' && !hasAnim && hasActionSci && rating >= 6.5) actionSciFi.push(it);
+      if (crimeMystery.length < 60 && it.type === 'movie' && hasCrimeMys && rating >= 6.5) crimeMystery.push(it);
+
+      if (priorityGlobalSet.has(it.slug)) priorityGlobalItems.push(it);
+      if (prioritySeriesSet.has(it.slug)) prioritySeriesItems.push(it);
+      if (priorityIndoSet.has(it.slug)) priorityIndoItems.push(it);
     }
 
-    // Sort era items by true acclaim
-    era1990s.sort((a, b) => parseFloat(b.voteAverage || '0') - parseFloat(a.voteAverage || '0'));
-    era2000s.sort((a, b) => parseFloat(b.voteAverage || '0') - parseFloat(a.voteAverage || '0'));
-    era2010s.sort((a, b) => parseFloat(b.voteAverage || '0') - parseFloat(a.voteAverage || '0'));
-    era2020s.sort((a, b) => parseFloat(b.voteAverage || '0') - parseFloat(a.voteAverage || '0'));
-
-    // Balanced curated pool across all genres and regions for maximum home variety
-    const isAsia = (x: CatalogItem) =>
-      x.country === 'Japan' ||
-      x.originalLanguage === 'ja' ||
-      x.country === 'South Korea' ||
-      x.country === 'KR' ||
-      x.originalLanguage === 'ko';
-
-    const asianCinema = fullCatalog.filter(isAsia);
-    const horrorList = fullCatalog.filter(
-      (x) =>
-        (x.genres || []).some((g) => ['Horror', 'Kengerian'].includes(g)) &&
-        parseFloat(x.voteAverage || '0') >= 5.5
-    );
-    const comedyRomance = fullCatalog.filter(
-      (x) =>
-        (x.genres || []).some((g) => ['Comedy', 'Romance', 'Komedi', 'Romantis'].includes(g)) &&
-        !(x.genres || []).some((g) => ['Horror', 'Kengerian'].includes(g)) &&
-        parseFloat(x.voteAverage || '0') >= 6.0
-    );
-    const animationList = fullCatalog.filter((x) =>
-      (x.genres || []).some((g) => ['Animation', 'Anime'].includes(g))
-    );
-    const actionSciFi = fullCatalog.filter(
-      (x) =>
-        x.type === 'movie' &&
-        !(x.genres || []).includes('Animation') &&
-        (x.genres || []).some((g) => ['Action', 'Sci-Fi', 'Aksi', 'Petualangan'].includes(g)) &&
-        parseFloat(x.voteAverage || '0') >= 6.5
-    );
-    const crimeMystery = fullCatalog.filter(
-      (x) =>
-        x.type === 'movie' &&
-        (x.genres || []).some((g) => ['Crime', 'Mystery'].includes(g)) &&
-        parseFloat(x.voteAverage || '0') >= 6.5
-    );
+    era1990s.sort((a, b) => (Number(b.voteAverage) || 0) - (Number(a.voteAverage) || 0));
+    era2000s.sort((a, b) => (Number(b.voteAverage) || 0) - (Number(a.voteAverage) || 0));
+    era2010s.sort((a, b) => (Number(b.voteAverage) || 0) - (Number(a.voteAverage) || 0));
+    era2020s.sort((a, b) => (Number(b.voteAverage) || 0) - (Number(a.voteAverage) || 0));
 
     const curatedPool = [
       ...priorityGlobalItems,
       ...prioritySeriesItems,
       ...priorityIndoItems,
-      ...asianCinema.slice(0, 60),
-      ...actionSciFi.slice(0, 80),
-      ...horrorList.slice(0, 70),
-      ...comedyRomance.slice(0, 70),
-      ...animationList.slice(0, 70),
-      ...crimeMystery.slice(0, 60),
-      ...era2020s.slice(0, 30),
-      ...era2010s.slice(0, 30),
-      ...era2000s.slice(0, 30),
-      ...era1990s.slice(0, 30),
-      ...indonesianItems.slice(0, 80),
-      ...seriesItems.slice(0, 50),
+      ...asianCinema,
+      ...actionSciFi,
+      ...horrorList,
+      ...comedyRomance,
+      ...animationList,
+      ...crimeMystery,
+      ...era2020s,
+      ...era2010s,
+      ...era2000s,
+      ...era1990s,
+      ...indonesianItems,
+      ...seriesItems,
       ...fullCatalog.slice(845, 1050)
     ];
 
@@ -475,7 +509,7 @@ export function getHomeCuratedData(): HomeCuratedData {
     for (const item of curatedPool) {
       if (!seen.has(item.slug)) {
         seen.add(item.slug);
-        homeCatalog.push(item);
+        homeCatalog.push(toLeanItem(item));
       }
     }
 
@@ -499,25 +533,19 @@ export function getAllCatalog(): CatalogItem[] {
 }
 
 export function getLeanCatalog(): CatalogItem[] {
-  if (!cachedLeanCatalog) {
-    cachedLeanCatalog = runtimeCatalog.map((it) => ({
-      ...it,
-      overview: it.overview ? it.overview.slice(0, 90) : '',
-      tagline: '',
-      cast: [],
-      seasons: [],
-      // Playback URLs are resolved on the detail/player route. Keeping them
-      // out of catalog payloads avoids sending the same stream metadata to
-      // every catalog, search, and homepage card.
-      streams: {
-        hlsUrl: '',
-        backupHlsUrl: '',
-        mp4Url: '',
-        durationSec: 0
-      }
-    }));
+  return runtimeCatalog;
+}
+
+export function getCatalogCountries(): string[] {
+  if (!cachedCountries) {
+    const set = new Set<string>();
+    for (let i = 0; i < runtimeCatalog.length; i++) {
+      const c = runtimeCatalog[i].country;
+      if (c) set.add(c);
+    }
+    cachedCountries = Array.from(set);
   }
-  return cachedLeanCatalog;
+  return cachedCountries;
 }
 
 export function getInitialBrowserCatalog(options?: {
@@ -567,7 +595,7 @@ export function getInitialBrowserCatalog(options?: {
   for (const it of combined) {
     if (!seen.has(it.slug)) {
       seen.add(it.slug);
-      items.push(it);
+      items.push(toLeanItem(it));
     }
   }
   const result = { items, totalCount };
@@ -578,16 +606,27 @@ export function getInitialBrowserCatalog(options?: {
 }
 
 export function getItemBySlug(slug: string): CatalogItem | undefined {
-  return runtimeCatalog.find((x) => x.slug === slug || x.id === slug);
+  ensureIndexes();
+  return slugIndex!.get(slug);
+}
+
+export function getItemByImdb(imdb: string): CatalogItem | undefined {
+  ensureIndexes();
+  return imdbIndex!.get(imdb);
 }
 
 export function registerDynamicItem(item: CatalogItem): CatalogItem {
-  const existing = runtimeCatalog.findIndex((x) => x.slug === item.slug);
-  if (existing !== -1) {
-    runtimeCatalog[existing] = item;
-    return runtimeCatalog[existing];
+  ensureIndexes();
+  const existingItem = slugIndex!.get(item.slug);
+  if (existingItem) {
+    const existingIdx = runtimeCatalog.indexOf(existingItem);
+    if (existingIdx !== -1) runtimeCatalog[existingIdx] = item;
+  } else {
+    runtimeCatalog.unshift(item);
   }
-  runtimeCatalog.unshift(item);
+  slugIndex!.set(item.slug, item);
+  if (item.id) slugIndex!.set(item.id, item);
+  if (item.imdbId) imdbIndex!.set(item.imdbId, item);
   return item;
 }
 

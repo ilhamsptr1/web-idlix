@@ -1,5 +1,3 @@
-import { getAllCatalog } from '@/lib/store';
-
 export interface UpstreamStreamCandidate {
   name: string;
   rawUrl: string;
@@ -29,6 +27,7 @@ export const UPSTREAM_HEADERS: Record<string, string> = {
 };
 
 const playerCache = new Map<string, UpstreamPlayerData>();
+const MAX_PLAYER_CACHE = 120;
 const inflightPlayerRequests = new Map<string, Promise<UpstreamPlayerData>>();
 
 // Circuit breaker: when nontongo.win has a Cloudflare 504/502 outage, skip waiting for 2 minutes
@@ -87,7 +86,8 @@ export function getInstantPlayerData(
   type: 'movie' | 'tv',
   season: string,
   episode: string,
-  slug?: string
+  fallbackTitle = 'IMovie 4K Cinema',
+  fallbackBackdrop = ''
 ): UpstreamPlayerData {
   const key = `${imdb}|${type}|${season}|${episode}`;
   const cached = playerCache.get(key);
@@ -95,19 +95,11 @@ export function getInstantPlayerData(
     return cached;
   }
 
-  fetchUpstreamPlayerData(imdb, type, season, episode).catch(() => {});
-
-  const catalog = getAllCatalog();
-  const item =
-    (slug ? catalog.find((it) => it.slug === slug) : undefined) ||
-    catalog.find((it) => it.imdbId === imdb);
-
-  const title = item ? `${item.title} (${item.year})` : 'IMovie 4K Cinema';
-  const backdrop = item?.backdrop || item?.poster || '';
+  fetchUpstreamPlayerData(imdb, type, season, episode, fallbackTitle, fallbackBackdrop).catch(() => {});
 
   return {
-    title,
-    backdrop,
+    title: fallbackTitle,
+    backdrop: fallbackBackdrop,
     streams: [],
     tracks: cached?.tracks || [],
     fetchedAt: Date.now()
@@ -118,7 +110,9 @@ export async function fetchUpstreamPlayerData(
   imdb: string,
   type: 'movie' | 'tv',
   season: string,
-  episode: string
+  episode: string,
+  fallbackTitle = 'IMovie 4K Cinema',
+  fallbackBackdrop = ''
 ): Promise<UpstreamPlayerData> {
   const key = `${imdb}|${type}|${season}|${episode}`;
   const cached = playerCache.get(key);
@@ -128,11 +122,6 @@ export async function fetchUpstreamPlayerData(
   ) {
     return cached;
   }
-
-  const catalog = getAllCatalog();
-  const localItem = catalog.find((it) => it.imdbId === imdb);
-  const fallbackTitle = localItem ? `${localItem.title} (${localItem.year})` : 'IMovie 4K Cinema';
-  const fallbackBackdrop = localItem?.backdrop || localItem?.poster || '';
 
   // Fast circuit-breaker: if nontongo.win recently returned 5xx, wait briefly (10s)
   if (Date.now() < nontongoDownUntil) {
@@ -246,6 +235,10 @@ export async function fetchUpstreamPlayerData(
         fetchedAt: Date.now()
       };
 
+      if (playerCache.size >= MAX_PLAYER_CACHE) {
+        const oldest = playerCache.keys().next().value;
+        if (oldest) playerCache.delete(oldest);
+      }
       playerCache.set(key, data);
       return data;
     } catch {
@@ -257,6 +250,10 @@ export async function fetchUpstreamPlayerData(
         tracks: [],
         fetchedAt: Date.now()
       };
+      if (playerCache.size >= MAX_PLAYER_CACHE) {
+        const oldest = playerCache.keys().next().value;
+        if (oldest) playerCache.delete(oldest);
+      }
       playerCache.set(key, fallbackData);
       return fallbackData;
     } finally {

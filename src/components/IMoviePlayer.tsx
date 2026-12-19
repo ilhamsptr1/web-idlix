@@ -98,31 +98,30 @@ export default function IMoviePlayer({
   } = useApp();
 
   const isSeries = item.type === 'series';
-  const imdbId = item.imdbId || (isSeries ? 'tt1196946' : 'tt15239678');
+  const rawImdb = (item.imdbId || '').trim();
+  const hasRealImdb = /^tt\d{6,10}$/.test(rawImdb) && !/^tt88\d{5}$/.test(rawImdb);
+  const imdbId = hasRealImdb ? rawImdb : '';
   const [resolvedTmdbId, setResolvedTmdbId] = useState<number>(item.tmdbId || 0);
+  const [externalOrigin, setExternalOrigin] = useState<string>('https://imovie.web.id');
+  const tmdbQueryVal = resolvedTmdbId > 0 ? String(resolvedTmdbId) : '';
+  const primaryEmbedId = imdbId || tmdbQueryVal || rawImdb || (isSeries ? 'tt1196946' : 'tt15239678');
 
-  // Pre-warm the video stream manifest & Indonesian subtitle in the background as soon as the movie page opens!
   useEffect(() => {
-    if (!imdbId || !imdbId.startsWith('tt')) return;
-    const t = isSeries ? 'tv' : 'movie';
-    fetch(
-      `/api/clean-embed?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(resolvedTmdbId > 0 ? String(resolvedTmdbId) : '')}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&slug=${encodeURIComponent(item.slug)}&warm=1`
-    ).catch(() => {});
-    fetch(
-      `/api/sub-real?imdb=${encodeURIComponent(imdbId)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&lang=id`
-    ).catch(() => {});
-  }, [imdbId, isSeries, seasonNumber, episodeNumber, resolvedTmdbId, item.country, item.originalLanguage, item.slug]);
+    if (typeof window !== 'undefined' && window.location.origin.startsWith('https://')) {
+      setExternalOrigin(window.location.origin);
+    }
+  }, []);
 
-  // Dynamically verify/resolve exact TMDB ID (moviedb_id) from Cinemeta only if missing
+  // Resolve exact numeric TMDB ID from Cinemeta only when missing on the catalog item.
   useEffect(() => {
     setResolvedTmdbId(item.tmdbId || 0);
     if (item.tmdbId && item.tmdbId > 0) return;
-    if (!imdbId || !imdbId.startsWith('tt')) return;
+    if (!imdbId) return;
     let cancelled = false;
     const typePath = isSeries ? 'series' : 'movie';
     fetch(`https://v3-cinemeta.strem.io/meta/${typePath}/${imdbId}.json`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
+      .then((data: any) => {
         const realId = Number(data?.meta?.moviedb_id);
         if (!cancelled && realId && realId > 0) {
           setResolvedTmdbId(realId);
@@ -145,22 +144,54 @@ export default function IMoviePlayer({
   const isIndo = isIndonesian(item);
 
   const servers: ServerOption[] = useMemo(() => {
+    const mediaType = isSeries ? 'tv' : 'movie';
+    const cleanTitle = `${item.title} (${item.year})`;
+    const cleanBackdrop = item.backdrop || item.poster || '';
     const cleanBase = `/api/clean-embed?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(
-      resolvedTmdbId > 0 ? String(resolvedTmdbId) : ''
-    )}&type=${isSeries ? 'tv' : 'movie'}&s=${seasonNumber}&e=${episodeNumber}&slug=${encodeURIComponent(
+      tmdbQueryVal
+    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&slug=${encodeURIComponent(
       item.slug
-    )}`;
+    )}&title=${encodeURIComponent(cleanTitle)}&backdrop=${encodeURIComponent(cleanBackdrop)}`;
 
+    const absSubIndoUrl = `${externalOrigin}/api/sub-real?imdb=${encodeURIComponent(
+      imdbId
+    )}&tmdb=${encodeURIComponent(
+      tmdbQueryVal
+    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&lang=id`;
+    const subEmbedQuery = !isIndo
+      ? `&sub_url=${encodeURIComponent(absSubIndoUrl)}&sub_label=${encodeURIComponent('Bahasa Indonesia')}`
+      : '';
+
+    const multiVideoId = resolvedTmdbId > 0 ? String(resolvedTmdbId) : primaryEmbedId;
+    const multiTmdbFlag = resolvedTmdbId > 0 ? 1 : 0;
     const multiEmbedUrl = isSeries
-      ? `https://multiembed.mov/?video_id=${resolvedTmdbId > 0 ? resolvedTmdbId : imdbId}&tmdb=${resolvedTmdbId > 0 ? 1 : 0}&s=${seasonNumber}&e=${episodeNumber}`
-      : `https://multiembed.mov/?video_id=${resolvedTmdbId > 0 ? resolvedTmdbId : imdbId}&tmdb=${resolvedTmdbId > 0 ? 1 : 0}`;
+      ? `https://multiembed.mov/?video_id=${encodeURIComponent(multiVideoId)}&tmdb=${multiTmdbFlag}&s=${seasonNumber}&e=${episodeNumber}${subEmbedQuery}`
+      : `https://multiembed.mov/?video_id=${encodeURIComponent(multiVideoId)}&tmdb=${multiTmdbFlag}${subEmbedQuery}`;
 
     const vidsrcUrl = isSeries
-      ? `https://vsembed.ru/embed/tv/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}/${seasonNumber}/${episodeNumber}?ds_lang=id`
-      : `https://vsembed.ru/embed/movie/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}?ds_lang=id`;
+      ? `https://vsembed.ru/embed/tv/${encodeURIComponent(primaryEmbedId)}/${seasonNumber}/${episodeNumber}?ds_lang=id${subEmbedQuery}`
+      : `https://vsembed.ru/embed/movie/${encodeURIComponent(primaryEmbedId)}?ds_lang=id${subEmbedQuery}`;
 
-    // Indonesian films: MultiEmbed & Cinema HD have 95%+ coverage for full movie streams.
-    // International films: VidSrc (with synced Sub Indo via CC) is top priority.
+    const vidsrcBackupIdQuery = imdbId
+      ? `imdb=${encodeURIComponent(imdbId)}`
+      : `tmdb=${encodeURIComponent(primaryEmbedId)}`;
+    const vidsrcBackupUrl = isSeries
+      ? `https://vidsrc.sh/embed/tv?${vidsrcBackupIdQuery}&season=${seasonNumber}&episode=${episodeNumber}&ds_lang=id${subEmbedQuery}`
+      : `https://vidsrc.sh/embed/movie?${vidsrcBackupIdQuery}&ds_lang=id${subEmbedQuery}`;
+
+    const twoEmbedId = imdbId || primaryEmbedId;
+    const twoEmbedUrl = isSeries
+      ? `https://www.2embed.cc/embedtv/${encodeURIComponent(twoEmbedId)}&s=${seasonNumber}&e=${episodeNumber}`
+      : `https://www.2embed.cc/embed/${encodeURIComponent(twoEmbedId)}`;
+
+    const smashyUrl = isSeries
+      ? `https://smashystream.xyz/playere.php?${imdbId ? `imdb=${encodeURIComponent(imdbId)}` : `tmdb=${encodeURIComponent(primaryEmbedId)}`}&season=${seasonNumber}&episode=${episodeNumber}`
+      : `https://smashystream.xyz/playere.php?${imdbId ? `imdb=${encodeURIComponent(imdbId)}` : `tmdb=${encodeURIComponent(primaryEmbedId)}`}`;
+
+    const autoEmbedUrl = isSeries
+      ? `https://player.autoembed.cc/embed/tv/${encodeURIComponent(primaryEmbedId)}/${seasonNumber}/${episodeNumber}`
+      : `https://player.autoembed.cc/embed/movie/${encodeURIComponent(primaryEmbedId)}`;
+
     const list: ServerOption[] = isIndo
       ? [
           {
@@ -182,9 +213,7 @@ export default function IMoviePlayer({
             name: 'Server 3 · 2Embed HD',
             badge: 'FAST STREAM',
             kind: 'embed',
-            url: isSeries
-              ? `https://www.2embed.cc/embedtv/${imdbId}&s=${seasonNumber}&e=${episodeNumber}`
-              : `https://www.2embed.cc/embed/${imdbId}`
+            url: twoEmbedUrl
           },
           {
             id: 'vidsrc-vip',
@@ -205,27 +234,21 @@ export default function IMoviePlayer({
             name: 'Server 6 · SmashyStream',
             badge: 'BACKUP',
             kind: 'embed',
-            url: isSeries
-              ? `https://smashystream.xyz/playere.php?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
-              : `https://smashystream.xyz/playere.php?imdb=${imdbId}`
+            url: smashyUrl
           },
           {
             id: 'autoembed',
             name: 'Server 7 · AutoEmbed',
             badge: 'AUTOEMBED',
             kind: 'embed',
-            url: isSeries
-              ? `https://player.autoembed.cc/embed/tv/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}/${seasonNumber}/${episodeNumber}`
-              : `https://player.autoembed.cc/embed/movie/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}`
+            url: autoEmbedUrl
           },
           {
             id: 'vidsrc-sh',
             name: 'Server 8 · VidSrc Backup',
             badge: 'BACKUP VIP',
             kind: 'embed',
-            url: isSeries
-              ? `https://vidsrc.sh/embed/tv?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
-              : `https://vidsrc.sh/embed/movie?imdb=${imdbId}`
+            url: vidsrcBackupUrl
           }
         ]
       : [
@@ -238,8 +261,8 @@ export default function IMoviePlayer({
           },
           {
             id: 'multiembed',
-            name: 'Server 2 · MultiEmbed HD (Pilihan CC)',
-            badge: 'CC PILIHAN',
+            name: 'Server 2 · MultiEmbed HD (Sub Indo + CC)',
+            badge: 'SUB INDO OTOMATIS',
             kind: 'embed',
             url: multiEmbedUrl
           },
@@ -248,9 +271,7 @@ export default function IMoviePlayer({
             name: 'Server 3 · 2Embed HD (Fast Stream)',
             badge: 'SUB INDO HUD',
             kind: 'embed',
-            url: isSeries
-              ? `https://www.2embed.cc/embedtv/${imdbId}&s=${seasonNumber}&e=${episodeNumber}`
-              : `https://www.2embed.cc/embed/${imdbId}`
+            url: twoEmbedUrl
           },
           {
             id: 'nontongo-indo',
@@ -271,32 +292,26 @@ export default function IMoviePlayer({
             name: 'Server 6 · SmashyStream (Backup)',
             badge: 'SUB INDO HUD',
             kind: 'embed',
-            url: isSeries
-              ? `https://smashystream.xyz/playere.php?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
-              : `https://smashystream.xyz/playere.php?imdb=${imdbId}`
+            url: smashyUrl
           },
           {
             id: 'autoembed',
             name: 'Server 7 · AutoEmbed (CC Sub Indo)',
             badge: 'CC SUB INDO',
             kind: 'embed',
-            url: isSeries
-              ? `https://player.autoembed.cc/embed/tv/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}/${seasonNumber}/${episodeNumber}`
-              : `https://player.autoembed.cc/embed/movie/${imdbId || (resolvedTmdbId > 0 ? resolvedTmdbId : '')}`
+            url: autoEmbedUrl
           },
           {
             id: 'vidsrc-sh',
-            name: 'Server 8 · VidSrc Backup (CC Sub Indo)',
-            badge: 'CC SUB INDO',
+            name: 'Server 8 · VidSrc Backup (Sub Indo Sinkron)',
+            badge: 'SUB INDO SINKRON',
             kind: 'embed',
-            url: isSeries
-              ? `https://vidsrc.sh/embed/tv?imdb=${imdbId}&season=${seasonNumber}&episode=${episodeNumber}`
-              : `https://vidsrc.sh/embed/movie?imdb=${imdbId}`
+            url: vidsrcBackupUrl
           }
         ];
 
     return list;
-  }, [isSeries, imdbId, resolvedTmdbId, seasonNumber, episodeNumber, item.slug, isIndo]);
+  }, [isSeries, imdbId, tmdbQueryVal, primaryEmbedId, resolvedTmdbId, seasonNumber, episodeNumber, item.slug, item.title, item.year, item.backdrop, item.poster, isIndo, externalOrigin]);
 
   const [activeServerId, setActiveServerId] = useState<string>(isIndo ? 'multiembed' : 'vidsrc-vip');
 
@@ -305,59 +320,123 @@ export default function IMoviePlayer({
       setActiveServerId(isIndonesian(item) ? 'multiembed' : 'vidsrc-vip');
     }
   }, [item.slug]);
-  // Servers whose own player already renders a synced Indonesian subtitle (no external HUD needed).
-  const NATIVE_SUB_SERVERS = ['nontongo-indo', 'vidsrc-vip'];
+  // Servers whose own player already renders our injected sub_url or native Indonesian subtitle.
+  const NATIVE_SUB_SERVERS = ['nontongo-indo', 'nontongo-cloud', 'vidsrc-vip'];
   const [hudOverride, setHudOverride] = useState(false);
   useEffect(() => {
     setHudOverride(false);
-  }, [activeServerId, imdbId, seasonNumber, episodeNumber]);
-  const hudAllowedOnServer = !NATIVE_SUB_SERVERS.includes(activeServerId) || (activeServerId === 'vidsrc-vip' && hudOverride);
+  }, [activeServerId, imdbId, tmdbQueryVal, seasonNumber, episodeNumber]);
+  const hudAllowedOnServer = !NATIVE_SUB_SERVERS.includes(activeServerId) || hudOverride;
   const userPickedServer = useRef(false);
-  const [subtitles, setSubtitles] = useState<Array<{ lang: string; label: string; path: string }>>([
-    { lang: 'id', label: 'Bahasa Indonesia (Sub Indo Resmi)', path: `/api/sub-real?imdb=${imdbId}&type=${isSeries ? 'tv' : 'movie'}&s=${seasonNumber}&e=${episodeNumber}&lang=id` },
-    { lang: 'en', label: 'English (CC/SDH)', path: `/api/sub-real?imdb=${imdbId}&type=${isSeries ? 'tv' : 'movie'}&s=${seasonNumber}&e=${episodeNumber}&lang=en` }
-  ]);
+  const [customSubtitles, setCustomSubtitles] = useState<Array<{ lang: string; label: string; path: string }>>([]);
+  const subtitles = useMemo(() => {
+    const t = isSeries ? 'tv' : 'movie';
+    const q = `imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbQueryVal)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}`;
+    return [
+      { lang: 'id', label: 'Bahasa Indonesia (Sub Indo Resmi)', path: `/api/sub-real?${q}&lang=id` },
+      { lang: 'en', label: 'English (CC/SDH)', path: `/api/sub-real?${q}&lang=en` },
+      ...customSubtitles
+    ];
+  }, [imdbId, tmdbQueryVal, isSeries, seasonNumber, episodeNumber, customSubtitles]);
   const [activeSubLang, setActiveSubLang] = useState<string>('id');
   const [subIndoHudEnabled, setSubIndoHudEnabled] = useState<boolean>(true);
   const [introHudNotice, setIntroHudNotice] = useState<boolean>(true);
   const [realCues, setRealCues] = useState<SubCue[]>([]);
   const [subStatus, setSubStatus] = useState<'loading' | 'ready' | 'none'>('loading');
+  const [subSource, setSubSource] = useState<string>('');
+  const [subRetryTick, setSubRetryTick] = useState<number>(0);
   const [hudElapsed, setHudElapsed] = useState<number>(0);
-  const [hudPlaying, setHudPlaying] = useState<boolean>(true);
+  const [hudPlaying, setHudPlaying] = useState<boolean>(false);
 
-  // Fetch real VTT subtitles from /api/sub-real for the active language
+  // Fetch real VTT subtitles from /api/sub-real with automatic retry on transient errors.
   useEffect(() => {
     if (activeSubLang === 'off') {
       setRealCues([]);
       setSubStatus('none');
+      setSubSource('');
       return;
     }
-    setSubStatus('loading');
-    const t = isSeries ? 'tv' : 'movie';
-    const subUrl = `/api/sub-real?imdb=${encodeURIComponent(imdbId)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&lang=${activeSubLang}`;
-    fetch(subUrl)
-      .then((r) => (r.ok ? r.text() : ''))
-      .then((txt) => {
-        if (!txt) {
+
+    const customTrack = customSubtitles.find((s) => s.lang === activeSubLang);
+    if (customTrack) {
+      setSubStatus('loading');
+      fetch(customTrack.path)
+        .then((r) => (r.ok ? r.text() : ''))
+        .then((txt) => {
+          const parsed = txt ? parseVttTextToCues(txt) : [];
+          setRealCues(parsed);
+          setSubStatus(parsed.length > 0 ? 'ready' : 'none');
+          setSubSource('custom');
+        })
+        .catch(() => {
           setRealCues([]);
           setSubStatus('none');
+        });
+      return;
+    }
+
+    if (!imdbId && !tmdbQueryVal) {
+      setSubStatus('none');
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+    setSubStatus('loading');
+    const t = isSeries ? 'tv' : 'movie';
+    const subUrl = `/api/sub-real?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbQueryVal)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&lang=${activeSubLang}`;
+
+    const attemptFetch = async () => {
+      const delays = [0, 900, 2200];
+      for (let attempt = 0; attempt < delays.length; attempt++) {
+        if (cancelled) return;
+        if (delays[attempt] > 0) {
+          await new Promise((res) => setTimeout(res, delays[attempt]));
+          if (cancelled) return;
+        }
+        try {
+          const r = await fetch(subUrl, { signal: controller.signal });
+          if (!r.ok) {
+            if (r.status >= 500 && attempt + 1 < delays.length) continue;
+            if (!cancelled) {
+              setRealCues([]);
+              setSubStatus('none');
+              setSubSource('');
+            }
+            return;
+          }
+          const srcHeader = r.headers.get('x-sub-source') || 'id';
+          const txt = await r.text();
+          if (cancelled) return;
+          const parsed = txt ? parseVttTextToCues(txt) : [];
+          setRealCues(parsed);
+          if (parsed.length > 0) {
+            setSubStatus('ready');
+            setSubSource(srcHeader);
+            setSubIndoHudEnabled(true);
+            setIntroHudNotice(true);
+          } else {
+            setSubStatus('none');
+            setSubSource('');
+          }
           return;
+        } catch {
+          if (attempt + 1 < delays.length) continue;
+          if (!cancelled) {
+            setRealCues([]);
+            setSubStatus('none');
+            setSubSource('');
+          }
         }
-        const parsed = parseVttTextToCues(txt);
-        setRealCues(parsed);
-        if (parsed.length > 0) {
-          setSubStatus('ready');
-          setSubIndoHudEnabled(true);
-          setIntroHudNotice(true);
-        } else {
-          setSubStatus('none');
-        }
-      })
-      .catch(() => {
-        setRealCues([]);
-        setSubStatus('none');
-      });
-  }, [imdbId, isSeries, seasonNumber, episodeNumber, activeSubLang]);
+      }
+    };
+
+    attemptFetch();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [imdbId, tmdbQueryVal, isSeries, seasonNumber, episodeNumber, activeSubLang, customSubtitles, subRetryTick]);
 
   // Auto-hide intro HUD notification after 7 seconds
   useEffect(() => {
@@ -379,13 +458,11 @@ export default function IMoviePlayer({
   }, [isPlaying, subIndoHudEnabled, hudPlaying, activeSubLang, hudAllowedOnServer]);
 
   // Reset HUD elapsed timer whenever media or server changes.
-  // Third-party embeds cannot report playback time across origins, so the timer
-  // stays paused until the viewer presses "Putar" at the moment the film starts.
   useEffect(() => {
     setHudElapsed(0);
     setHudPlaying(false);
     setIntroHudNotice(true);
-  }, [imdbId, seasonNumber, episodeNumber, activeServerId]);
+  }, [imdbId, tmdbQueryVal, seasonNumber, episodeNumber, activeServerId]);
 
   const [activeChapter, setActiveChapter] = useState<number>(1);
   const [smartCcNotice, setSmartCcNotice] = useState<string | null>(null);
@@ -594,8 +671,7 @@ export default function IMoviePlayer({
     return clearPlayerStatusTimer;
   }, [isPlaying, activeServerId, playerAttempt]);
 
-  // Listen for messages from the clean-embed inner player iframe
-  // Detect "no sources" situation and auto-advance to next outer server
+  // Listen for playback sync (PLAYER_EVENT) and fallback signals from embed iframes.
   const autoSwitchTriedRef = useRef(false);
   useEffect(() => {
     if (!isPlaying) {
@@ -604,7 +680,18 @@ export default function IMoviePlayer({
     }
     const handleMessage = (ev: MessageEvent) => {
       const d = ev?.data;
-      // Inner iframe signals "no sources" → auto-advance outer server
+      if (d && d.type === 'PLAYER_EVENT' && d.data) {
+        const evName = d.data.event;
+        if (typeof d.data.currentTime === 'number' && isFinite(d.data.currentTime)) {
+          setHudElapsed(d.data.currentTime);
+        }
+        if (evName === 'play' || evName === 'timeupdate') {
+          setHudPlaying(true);
+        } else if (evName === 'pause' || evName === 'ended') {
+          setHudPlaying(false);
+        }
+        return;
+      }
       if (d && d.type === 'IMOVIE_NO_SOURCE' && !userPickedServer.current && !autoSwitchTriedRef.current) {
         autoSwitchTriedRef.current = true;
         setActiveServerId((cur) => {
@@ -619,6 +706,26 @@ export default function IMoviePlayer({
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [isPlaying, servers, showToast]);
+
+  // Auto-start the HUD subtitle timer when the viewer clicks Play inside a cross-origin embed iframe.
+  useEffect(() => {
+    if (!isPlaying || !hudAllowedOnServer || subStatus !== 'ready' || hudPlaying || hudElapsed > 0) {
+      return;
+    }
+    let startTimer: ReturnType<typeof setTimeout> | null = null;
+    const onWindowBlur = () => {
+      if (document.activeElement === iframeRef.current) {
+        startTimer = setTimeout(() => {
+          setHudPlaying(true);
+        }, 1200);
+      }
+    };
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      window.removeEventListener('blur', onWindowBlur);
+      if (startTimer) clearTimeout(startTimer);
+    };
+  }, [isPlaying, hudAllowedOnServer, subStatus, hudPlaying, hudElapsed]);
 
   const updateSubtitleConfig = (
     nextSize: '18px' | '24px' | '32px' | '40px',
@@ -836,9 +943,11 @@ export default function IMoviePlayer({
       const blob = new Blob([vttContent], { type: 'text/vtt' });
       const blobUrl = URL.createObjectURL(blob);
       const customLang = 'custom-' + Date.now();
-      setSubtitles((prev) => [...prev, { lang: customLang, label: `Custom: ${file.name}`, path: blobUrl }]);
+      setCustomSubtitles((prev) => [...prev, { lang: customLang, label: `Custom: ${file.name}`, path: blobUrl }]);
       setActiveSubLang(customLang);
-      showToast(`Subtitle "${file.name}" loaded!`);
+      setHudOverride(true);
+      setSubIndoHudEnabled(true);
+      showToast(`Subtitle "${file.name}" dimuat!`);
     };
     reader.readAsText(file);
   };
@@ -1250,11 +1359,21 @@ export default function IMoviePlayer({
                   }`}
                 >
                   {subStatus === 'ready'
-                    ? `Subtitle ${activeSubLang === 'id' ? 'Indonesia' : 'English'} Siap (${realCues.length} Teks)`
+                    ? `Subtitle ${activeSubLang === 'id' ? 'Indonesia' : 'English'} Siap (${realCues.length} Teks${subSource ? ` · ${subSource}` : ''})`
                     : subStatus === 'loading'
                     ? 'Mengunduh Subtitle...'
                     : 'Belum Ada Subtitle'}
                 </span>
+                {subStatus === 'none' && activeSubLang !== 'off' && (
+                  <button
+                    type="button"
+                    onClick={() => setSubRetryTick((n) => n + 1)}
+                    className="px-2.5 py-0.5 rounded-full text-xs font-semibold text-white border border-white/25 hover:bg-white/15 cursor-pointer"
+                    style={{ backgroundColor: '#e11d2e' }}
+                  >
+                    Muat Ulang Subtitle
+                  </button>
+                )}
               </div>
               <button
                 type="button"
@@ -1372,16 +1491,29 @@ export default function IMoviePlayer({
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
-                      checked={subIndoHudEnabled}
-                      onChange={(e) => setSubIndoHudEnabled(e.target.checked)}
+                      checked={subIndoHudEnabled && hudAllowedOnServer}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        if (checked) {
+                          setSubIndoHudEnabled(true);
+                          if (NATIVE_SUB_SERVERS.includes(activeServer.id)) {
+                            setHudOverride(true);
+                          }
+                          setHudPlaying(true);
+                        } else if (NATIVE_SUB_SERVERS.includes(activeServer.id) && hudOverride) {
+                          setHudOverride(false);
+                        } else {
+                          setSubIndoHudEnabled(false);
+                        }
+                      }}
                       className="rounded accent-[#0a84ff] cursor-pointer"
                     />
                     <span className="text-xs font-semibold text-white/90">
-                      Aktifkan Layar Subtitle HUD di Atas Video
+                      Tampilkan Layar Subtitle HUD IMovie di Atas Video
                     </span>
                   </label>
                   <p className="text-[10px] text-white/50 mt-0.5 leading-relaxed">
-                    Menampilkan teks subtitle definisi tinggi langsung di layar player pemutar film.
+                    Subtitle Indonesia sudah disuntik otomatis ke player Server 1, 2, 4, 5, dan 8. Centang opsi ini bila ingin menampilkan teks HUD IMovie berukuran besar langsung di atas layar.
                   </p>
                 </div>
               </div>
@@ -1482,7 +1614,7 @@ export default function IMoviePlayer({
             <div className="relative w-full h-full">
               <iframe
                 ref={iframeRef}
-                key={`${activeServer.id}-${imdbId}-${seasonNumber}-${episodeNumber}-${playerAttempt}`}
+                key={`${activeServer.id}-${primaryEmbedId}-${seasonNumber}-${episodeNumber}-${playerAttempt}`}
                 src={activeServer.url}
                 title={`Tonton ${item.title}`}
                 className="w-full h-full border-0"
@@ -1535,18 +1667,28 @@ export default function IMoviePlayer({
                   </div>
                 </div>
               )}
-              {activeServer.id === 'vidsrc-vip' && (
+              {NATIVE_SUB_SERVERS.includes(activeServer.id) && !isIndo && (
                 <button
                   type="button"
                   onClick={() => {
-                    setHudOverride((v) => !v);
-                    showToast(hudOverride ? 'Sub Indo bawaan VidSrc dipakai' : 'Sub Indo IMovie aktif: tekan Putar saat film mulai');
+                    const next = !hudOverride;
+                    setHudOverride(next);
+                    if (next) {
+                      setSubIndoHudEnabled(true);
+                      if (activeSubLang === 'off') setActiveSubLang('id');
+                      setHudPlaying(true);
+                    }
+                    showToast(
+                      next
+                        ? 'Sub Indo Layar IMovie aktif di atas video'
+                        : 'Menggunakan Subtitle Indonesia bawaan player'
+                    );
                   }}
-                  title="Jika subtitle Indonesia bawaan player tidak muncul, pakai subtitle IMovie"
+                  title="Jika subtitle bawaan player belum muncul, tampilkan Layar Subtitle Indonesia IMovie"
                   className="absolute top-2 left-2 z-[45] h-8 px-3 rounded-full text-[11px] font-bold text-white border border-white/25 backdrop-blur-xl cursor-pointer"
-                  style={{ background: 'rgba(12, 14, 20, 0.85)' }}
+                  style={{ background: hudOverride ? '#e11d2e' : 'rgba(12, 14, 20, 0.88)' }}
                 >
-                  {hudOverride ? 'Pakai Sub Bawaan' : 'CC · Sub Indo Alternatif'}
+                  {hudOverride ? 'CC · Pakai Sub Bawaan' : 'CC · Sub Indo Layar'}
                 </button>
               )}
               {hudAllowedOnServer && (
@@ -1968,7 +2110,7 @@ export default function IMoviePlayer({
               {item.title} ({item.year}) · {item.type === 'series' ? `Episode S${seasonNumber}:E${episodeNumber}` : 'Film'} ({Math.floor((item.runtime || 115) / 60)}h {(item.runtime || 115) % 60}m)
             </span>
             <span className="px-2 py-0.5 rounded bg-white/10 text-white/80 font-mono text-[11px]">
-              IMDb: {imdbId} · TMDB: {resolvedTmdbId}
+              IMDb: {imdbId || rawImdb || '-'} · TMDB: {resolvedTmdbId || '-'}
             </span>
             <span className="text-white/60">
               {item.country === 'Indonesia' || item.originalLanguage === 'id'

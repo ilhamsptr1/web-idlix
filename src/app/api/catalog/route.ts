@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { CatalogItem, getLeanCatalog, registerDynamicItem } from '@/lib/store';
+import { CatalogItem, getLeanCatalog, registerDynamicItem, toLeanItem } from '@/lib/store';
 
 function slugify(title: string, year: number, imdbId: string) {
   const base = String(title || 'movie')
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
         .map((s) => s.trim())
         .filter(Boolean)
     );
-    const matched = localCatalog.filter((x) => slugSet.has(x.slug));
+    const matched = localCatalog.filter((x) => slugSet.has(x.slug)).map(toLeanItem);
     return NextResponse.json({ items: matched, total: matched.length });
   }
 
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
   }
 
   const total = filtered.length;
-  const pagedLocal = filtered.slice(skip, skip + limit);
+  const pagedLocal = filtered.slice(skip, skip + limit).map(toLeanItem);
 
   if (pagedLocal.length > 0 || !search) {
     return NextResponse.json({ items: pagedLocal, total });

@@ -18,6 +18,16 @@ const nextConfig = {
   async headers() {
     return [
       {
+        source: '/api/sub-real',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Access-Control-Allow-Methods', value: 'GET, HEAD, OPTIONS' },
+          { key: 'Access-Control-Allow-Headers', value: '*' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+          { key: 'Timing-Allow-Origin', value: '*' }
+        ]
+      },
+      {
         // Apply to all routes
         source: '/(.*)',
         headers: [

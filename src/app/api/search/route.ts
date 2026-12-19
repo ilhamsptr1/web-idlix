@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getLeanCatalog } from '@/lib/store';
+import { getLeanCatalog, toLeanItem } from '@/lib/store';
 
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get('q') || '').trim();
@@ -7,22 +7,26 @@ export async function GET(req: NextRequest) {
 
   if (!q) {
     return NextResponse.json({
-      results: catalog.slice(0, 12)
+      results: catalog.slice(0, 12).map(toLeanItem)
     });
   }
 
   const lower = q.toLowerCase();
-  const localMatches = catalog.filter(
-    (item) =>
+  const localMatches: ReturnType<typeof toLeanItem>[] = [];
+  for (let i = 0; i < catalog.length && localMatches.length < 16; i++) {
+    const item = catalog[i];
+    if (
       item.title.toLowerCase().includes(lower) ||
       item.slug.toLowerCase().includes(lower) ||
       item.genres.some((g) => g.toLowerCase().includes(lower))
-  );
+    ) {
+      localMatches.push(toLeanItem(item));
+    }
+  }
 
-  // If our 8,201+ local catalog already has plenty of matches, return immediately in < 2ms!
   if (localMatches.length >= 5) {
     return NextResponse.json({
-      results: localMatches.slice(0, 16)
+      results: localMatches
     });
   }
 

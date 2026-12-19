@@ -1,75 +1,86 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllCatalog } from '@/lib/store';
 import {
-  UPSTREAM_HEADERS,
-  fetchUpstreamPlayerData,
-  getCachedM3u8,
-  setCachedM3u8
+  fetchUpstreamPlayerData
 } from '@/lib/upstreamCache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  const imdb = request.nextUrl.searchParams.get('imdb') || 'tt15239678';
-  const tmdbParam = request.nextUrl.searchParams.get('tmdb') || '';
-  const type = request.nextUrl.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
-  const season = request.nextUrl.searchParams.get('s') || '1';
-  const episode = request.nextUrl.searchParams.get('e') || '1';
-  const slug = request.nextUrl.searchParams.get('slug') || '';
-  const serverIndex = Number(request.nextUrl.searchParams.get('srv') || '0') || 0;
-  const startTime = Number(request.nextUrl.searchParams.get('t') || '0') || 0;
-  const isWarm = request.nextUrl.searchParams.get('warm') === '1';
+  const sp = request.nextUrl.searchParams;
+  const rawImdb = (sp.get('imdb') || '').trim();
+  const hasRealImdb = /^tt\d{6,10}$/.test(rawImdb) && !/^tt88\d{5}$/.test(rawImdb);
+  const imdb = hasRealImdb ? rawImdb : '';
+  const tmdbId = (sp.get('tmdb') || '').trim();
+  const type = sp.get('type') === 'tv' ? 'tv' : 'movie';
+  const season = sp.get('s') || '1';
+  const episode = sp.get('e') || '1';
+  const fallbackTitle = (sp.get('title') || '').trim() || 'IMovie 4K Cinema';
+  const fallbackBackdrop = (sp.get('backdrop') || '').trim();
+  const serverIndex = Number(sp.get('srv') || '0') || 0;
+  const startTime = Number(sp.get('t') || '0') || 0;
+  const isWarm = sp.get('warm') === '1';
 
   try {
-    // Background Pre-Warming Mode: fetch upstream metadata & cache in background
     if (isWarm) {
-      const warmed = await fetchUpstreamPlayerData(imdb, type, season, episode).catch(() => null);
+      const warmed = imdb
+        ? await fetchUpstreamPlayerData(imdb, type, season, episode, fallbackTitle, fallbackBackdrop).catch(() => null)
+        : null;
       return NextResponse.json(
         { ok: true, warmed: true, streams: warmed ? warmed.streams.length : 0 },
         { headers: { 'Cache-Control': 'public, max-age=300' } }
       );
     }
 
-    // Instant (<1ms) player data resolution so the video player opens immediately without waiting on external servers!
-    const playerData = await fetchUpstreamPlayerData(imdb, type, season, episode);
+    const primaryId = imdb || tmdbId || rawImdb || 'tt15239678';
+
+    const playerData = imdb
+      ? await fetchUpstreamPlayerData(imdb, type, season, episode, fallbackTitle, fallbackBackdrop)
+      : {
+          title: fallbackTitle,
+          backdrop: fallbackBackdrop,
+          streams: [],
+          tracks: [],
+          fetchedAt: Date.now()
+        };
     const { title, backdrop, streams } = playerData;
 
-    const catalog = getAllCatalog();
-    const localItem = (slug ? catalog.find((it) => it.slug === slug) : undefined) || catalog.find((it) => it.imdbId === imdb);
-    const tmdbId = tmdbParam || (localItem?.tmdbId && localItem.tmdbId > 0 ? String(localItem.tmdbId) : '');
+    const reqOrigin = request.nextUrl.origin.startsWith('https://')
+      ? request.nextUrl.origin
+      : 'https://imovie.web.id';
+    const subQueryPath = `/api/sub-real?imdb=${encodeURIComponent(imdb)}&tmdb=${encodeURIComponent(tmdbId)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`;
+    const absSubIndoUrl = `${reqOrigin}${subQueryPath}&lang=id`;
+    const subEmbedParams = `sub_url=${encodeURIComponent(absSubIndoUrl)}&sub_label=${encodeURIComponent('Bahasa Indonesia')}`;
 
-    // Build a multi-server fallback chain so if one embed shows "no sources", we auto-try next
     const buildFallbackChain = (): string[] => {
       const chain: string[] = [];
 
-      // Primary: MultiEmbed using TMDB ID (best for Indo films)
       if (tmdbId) {
         chain.push(
           type === 'tv'
-            ? `https://multiembed.mov/?video_id=${encodeURIComponent(tmdbId)}&tmdb=1&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
-            : `https://multiembed.mov/?video_id=${encodeURIComponent(tmdbId)}&tmdb=1`
+            ? `https://multiembed.mov/?video_id=${encodeURIComponent(tmdbId)}&tmdb=1&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&${subEmbedParams}`
+            : `https://multiembed.mov/?video_id=${encodeURIComponent(tmdbId)}&tmdb=1&${subEmbedParams}`
         );
       }
-      // MultiEmbed using IMDb ID as fallback
+      if (imdb) {
+        chain.push(
+          type === 'tv'
+            ? `https://multiembed.mov/?video_id=${encodeURIComponent(imdb)}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&${subEmbedParams}`
+            : `https://multiembed.mov/?video_id=${encodeURIComponent(imdb)}&${subEmbedParams}`
+        );
+      }
       chain.push(
         type === 'tv'
-          ? `https://multiembed.mov/?video_id=${encodeURIComponent(imdb)}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
-          : `https://multiembed.mov/?video_id=${encodeURIComponent(imdb)}`
+          ? `https://vsembed.ru/embed/tv/${encodeURIComponent(primaryId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}?ds_lang=id&${subEmbedParams}`
+          : `https://vsembed.ru/embed/movie/${encodeURIComponent(primaryId)}?ds_lang=id&${subEmbedParams}`
       );
-      // 2embed
-      chain.push(
-        type === 'tv'
-          ? `https://www.2embed.cc/embedtv/${encodeURIComponent(imdb)}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
-          : `https://www.2embed.cc/embed/${encodeURIComponent(imdb)}`
-      );
-      // vidsrc.to (vip)
-      chain.push(
-        type === 'tv'
-          ? `https://vidsrc.to/embed/tv/${encodeURIComponent(imdb)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}`
-          : `https://vidsrc.to/embed/movie/${encodeURIComponent(imdb)}`
-      );
-      // AutoEmbed
+      if (imdb) {
+        chain.push(
+          type === 'tv'
+            ? `https://www.2embed.cc/embedtv/${encodeURIComponent(imdb)}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
+            : `https://www.2embed.cc/embed/${encodeURIComponent(imdb)}`
+        );
+      }
       if (tmdbId) {
         chain.push(
           type === 'tv'
@@ -77,44 +88,52 @@ export async function GET(request: NextRequest) {
             : `https://player.autoembed.cc/embed/movie/${encodeURIComponent(tmdbId)}`
         );
       }
-      // SmashyStream
-      chain.push(
-        type === 'tv'
-          ? `https://smashystream.xyz/playere.php?imdb=${encodeURIComponent(imdb)}&season=${encodeURIComponent(season)}&episode=${encodeURIComponent(episode)}`
-          : `https://smashystream.xyz/playere.php?imdb=${encodeURIComponent(imdb)}`
-      );
-      // Deduplicate while preserving order
+      if (imdb) {
+        chain.push(
+          type === 'tv'
+            ? `https://smashystream.xyz/playere.php?imdb=${encodeURIComponent(imdb)}&season=${encodeURIComponent(season)}&episode=${encodeURIComponent(episode)}`
+            : `https://smashystream.xyz/playere.php?imdb=${encodeURIComponent(imdb)}`
+        );
+      }
       return [...new Set(chain)];
     };
 
-    const fallbackChain = serverIndex === 1
-      ? [
-          type === 'tv'
-            ? `https://www.2embed.cc/embedtv/${encodeURIComponent(imdb)}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
-            : `https://www.2embed.cc/embed/${encodeURIComponent(imdb)}`,
-          ...(tmdbId ? [type === 'tv'
-            ? `https://multiembed.mov/?video_id=${encodeURIComponent(tmdbId)}&tmdb=1&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
-            : `https://multiembed.mov/?video_id=${encodeURIComponent(tmdbId)}&tmdb=1`] : []),
-          type === 'tv'
-            ? `https://vidsrc.to/embed/tv/${encodeURIComponent(imdb)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}`
-            : `https://vidsrc.to/embed/movie/${encodeURIComponent(imdb)}`
-        ]
-      : buildFallbackChain();
+    const fallbackChain =
+      serverIndex === 1
+        ? [
+            type === 'tv'
+              ? `https://vsembed.ru/embed/tv/${encodeURIComponent(primaryId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}?ds_lang=id&${subEmbedParams}`
+              : `https://vsembed.ru/embed/movie/${encodeURIComponent(primaryId)}?ds_lang=id&${subEmbedParams}`,
+            ...(tmdbId
+              ? [
+                  type === 'tv'
+                    ? `https://multiembed.mov/?video_id=${encodeURIComponent(tmdbId)}&tmdb=1&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&${subEmbedParams}`
+                    : `https://multiembed.mov/?video_id=${encodeURIComponent(tmdbId)}&tmdb=1&${subEmbedParams}`
+                ]
+              : []),
+            ...(imdb
+              ? [
+                  type === 'tv'
+                    ? `https://www.2embed.cc/embedtv/${encodeURIComponent(imdb)}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
+                    : `https://www.2embed.cc/embed/${encodeURIComponent(imdb)}`
+                ]
+              : [])
+          ]
+        : buildFallbackChain();
 
-    // Keep single fallbackEmbedUrl for backward-compat with template references below
     const fallbackEmbedUrl = fallbackChain[0];
 
     const streamsJson = JSON.stringify(streams);
     const tracksJson = JSON.stringify([
       {
         label: 'Bahasa Indonesia',
-        src: `/api/sub-real?imdb=${encodeURIComponent(imdb)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&lang=id`,
+        src: `${subQueryPath}&lang=id`,
         lang: 'id',
         default: true
       },
       {
         label: 'English',
-        src: `/api/sub-real?imdb=${encodeURIComponent(imdb)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&lang=en`,
+        src: `${subQueryPath}&lang=en`,
         lang: 'en',
         default: false
       }
@@ -321,8 +340,8 @@ export async function GET(request: NextRequest) {
   <div id="stage">
     <div id="backdrop"></div>
     <video id="video-player" controls playsinline preload="auto" crossorigin="anonymous">
-      <track label="Bahasa Indonesia" kind="subtitles" srclang="id" src="/api/sub-real?imdb=${encodeURIComponent(imdb)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&lang=id" default />
-      <track label="English" kind="subtitles" srclang="en" src="/api/sub-real?imdb=${encodeURIComponent(imdb)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&lang=en" />
+      <track label="Bahasa Indonesia" kind="subtitles" srclang="id" src="${subQueryPath}&lang=id" default />
+      <track label="English" kind="subtitles" srclang="en" src="${subQueryPath}&lang=en" />
     </video>
 
     <!-- Custom Configurable Subtitle Overlay -->
@@ -339,9 +358,8 @@ export async function GET(request: NextRequest) {
       <button type="button" id="fs-btn" class="glass-pill" aria-label="Layar penuh" style="cursor:pointer;font-size:13px;padding:5px 11px;">⛶</button>
       <button type="button" id="gear-btn" class="glass-pill" aria-label="Pengaturan" style="cursor:pointer;font-size:15px;padding:5px 11px;">⚙</button>
       <div id="settings-panel" style="display:none;position:absolute;top:44px;right:0;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:auto;">
-        <!-- Interactive Subtitle Size & Color Controls inside Player -->
         <div class="glass-pill" id="sub-size-controls" style="gap:4px;padding:4px 8px;">
-          <span style="font-size:11px;color:rgba(255,255,255,0.75);margin-right:2px;">🔤 Ukuran Sub:</span>
+          <span style="font-size:11px;color:rgba(255,255,255,0.75);margin-right:2px;">Ukuran Sub:</span>
           <button type="button" class="sub-size-btn" data-size="18px" data-key="small">Kecil</button>
           <button type="button" class="sub-size-btn" data-size="24px" data-key="medium">Sedang</button>
           <button type="button" class="sub-size-btn active" data-size="32px" data-key="large">Besar</button>
@@ -353,23 +371,23 @@ export async function GET(request: NextRequest) {
         </div>
 
         <div class="glass-pill" id="sub-sync-controls" style="gap:4px;padding:4px 8px;">
-          <span style="font-size:11px;color:rgba(255,255,255,0.75);margin-right:2px;">⏱ Sub Indo:</span>
+          <span style="font-size:11px;color:rgba(255,255,255,0.75);margin-right:2px;">Sub Indo:</span>
           <button type="button" class="sub-size-btn" id="sub-delay-minus" title="Mundurkan Subtitle 1 Detik">-1s</button>
           <span id="sub-delay-label" style="font-size:11px;min-width:34px;text-align:center;color:#fff;">0.0s</span>
           <button type="button" class="sub-size-btn" id="sub-delay-plus" title="Majukan Subtitle 1 Detik">+1s</button>
           <span style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 3px;"></span>
-          <button type="button" class="sub-size-btn active" id="sub-lang-id" title="Subtitle Bahasa Indonesia">🇮🇩 ID</button>
-          <button type="button" class="sub-size-btn" id="sub-lang-en" title="English Subtitles">🇬🇧 EN</button>
+          <button type="button" class="sub-size-btn active" id="sub-lang-id" title="Subtitle Bahasa Indonesia">ID</button>
+          <button type="button" class="sub-size-btn" id="sub-lang-en" title="English Subtitles">EN</button>
           <button type="button" class="sub-size-btn" id="sub-lang-off" title="Matikan Subtitle">Off</button>
           <span style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 3px;"></span>
-          <button type="button" class="sub-size-btn" id="sub-pause-toggle" title="Jeda atau Lanjutkan Penghitung Waktu Subtitle">⏯ Timer</button>
-          <button type="button" class="sub-size-btn" id="sub-skip-back" title="Mundur 10 Detik">↺10s</button>
+          <button type="button" class="sub-size-btn" id="sub-pause-toggle" title="Jeda atau Lanjutkan Penghitung Waktu Subtitle">Timer</button>
+          <button type="button" class="sub-size-btn" id="sub-skip-back" title="Mundur 10 Detik">-10s</button>
           <span id="sub-time-label" style="font-size:11px;min-width:38px;text-align:center;color:#38bdf8;font-family:monospace;font-weight:700;">00:00</span>
-          <button type="button" class="sub-size-btn" id="sub-skip-fwd" title="Maju 10 Detik">10s↻</button>
+          <button type="button" class="sub-size-btn" id="sub-skip-fwd" title="Maju 10 Detik">+10s</button>
         </div>
 
         <div class="glass-pill" id="quality-mode-controls" style="gap:4px;padding:4px 8px;">
-          <span style="font-size:11px;color:#38bdf8;margin-right:2px;">⚡ Mode:</span>
+          <span style="font-size:11px;color:#38bdf8;margin-right:2px;">Mode:</span>
           <button type="button" class="server-btn active" data-qmode="auto" title="Adaptive Bitrate Otomatis (Bebas Buffering)">Auto Anti-Buffer</button>
           <button type="button" class="server-btn" data-qmode="720" title="Hemat Kuota & Super Lancar">720p Cepat</button>
           <button type="button" class="server-btn" data-qmode="max" title="Kualitas Tertinggi 1080p HD">1080p HD</button>
@@ -484,9 +502,21 @@ export async function GET(request: NextRequest) {
         });
       });
 
-      // Listen for subtitle configuration messages from parent toolbar (IMoviePlayer.tsx)
+      // Listen for subtitle configuration messages from parent toolbar and PLAYER_EVENT from nested embeds
       window.addEventListener('message', function(ev) {
         const d = ev && ev.data;
+        if (d && d.type === 'PLAYER_EVENT' && d.data) {
+          if (typeof d.data.currentTime === 'number' && isFinite(d.data.currentTime)) {
+            fallbackElapsed = d.data.currentTime;
+          }
+          if (d.data.event === 'play' || d.data.event === 'timeupdate') {
+            isFallbackPlaying = true;
+          } else if (d.data.event === 'pause' || d.data.event === 'ended') {
+            isFallbackPlaying = false;
+          }
+          updateActiveCueText();
+          return;
+        }
         if (d && d.type === 'IMOVIE_SUB_CONFIG') {
           if (d.size) currentSubSize = d.size;
           if (d.color) currentSubColor = d.color;
@@ -633,14 +663,14 @@ export async function GET(request: NextRequest) {
           updateActiveCueText();
           if (cues.length > 0) {
             var orig = statusText.textContent;
-            statusText.textContent = '✓ Subtitle ' + (subLang === 'id' ? 'Indonesia' : 'English') + ' Aktif (' + cues.length + ' dialog)';
+            statusText.textContent = 'Subtitle ' + (subLang === 'id' ? 'Indonesia' : 'English') + ' Aktif (' + cues.length + ' dialog)';
             setTimeout(function() {
-              if (statusText.textContent.indexOf('✓ Subtitle') !== -1) {
+              if (statusText.textContent.indexOf('Subtitle ') === 0) {
                 statusText.textContent = orig;
               }
             }, 5000);
           } else {
-            statusText.textContent = '⚠️ Subtitle ' + subLang.toUpperCase() + ' tidak tersedia untuk judul ini';
+            statusText.textContent = 'Subtitle ' + subLang.toUpperCase() + ' belum tersedia untuk judul ini';
           }
           syncNativeTracks();
         }).catch(function() {});
