@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getItemBySlug } from '@/lib/store';
+import { getItemBySlugAsync } from '@/lib/store';
 
 export async function GET(
   req: NextRequest,
@@ -9,7 +9,7 @@ export async function GET(
   const season = Number(req.nextUrl.searchParams.get('s') || 1);
   const episode = Number(req.nextUrl.searchParams.get('e') || 1);
 
-  const item = getItemBySlug(id);
+  const item = await getItemBySlugAsync(id);
   const isSeries = type === 'series' || type === 'episode' || item?.type === 'series';
 
   const imdbId =

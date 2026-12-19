@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getItemBySlug } from '@/lib/store';
+import { getItemBySlugAsync } from '@/lib/store';
 
 function formatVttTime(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
@@ -63,7 +63,7 @@ export async function GET(
   const { searchParams } = new URL(req.url);
   const lang = (searchParams.get('lang') || 'id').toLowerCase();
 
-  const item = getItemBySlug(slug);
+  const item = await getItemBySlugAsync(slug);
   const imdbMatch = slug.match(/(tt\d{6,10})/i);
   const imdbId = item?.imdbId || (imdbMatch ? imdbMatch[1] : '');
   if (imdbId && /^tt\d+$/i.test(imdbId)) {

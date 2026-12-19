@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { CatalogItem, getLeanCatalog, registerDynamicItem, toLeanItem } from '@/lib/store';
+import { CatalogItem, queryCatalogAsync, registerDynamicItem } from '@/lib/store';
 
 function slugify(title: string, year: number, imdbId: string) {
   const base = String(title || 'movie')
@@ -23,56 +23,31 @@ export async function GET(req: NextRequest) {
   const skip = Math.max(0, Number(sp.get('skip') || 0));
   const limit = Math.min(200, Math.max(1, Number(sp.get('limit') || 60)));
 
-  const localCatalog = getLeanCatalog();
-
-  // Fast lookup by explicit comma-separated slugs (for Watchlist / Watch Party)
   if (slugsParam) {
-    const slugSet = new Set(
-      slugsParam
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    );
-    const matched = localCatalog.filter((x) => slugSet.has(x.slug)).map(toLeanItem);
-    return NextResponse.json({ items: matched, total: matched.length });
+    const slugList = slugsParam
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const { items, total } = await queryCatalogAsync({
+      slugs: slugList,
+      skip: 0,
+      limit: slugList.length || 60
+    });
+    return NextResponse.json({ items, total });
   }
 
-  // Filter local 8,201+ catalog in memory (< 2ms)
-  let filtered = localCatalog.filter((it) => {
-    if (typeParam !== 'all' && it.type !== typeParam) return false;
-    if (era === '1990s' && (it.year < 1990 || it.year > 1999)) return false;
-    if (era === '2000s' && (it.year < 2000 || it.year > 2009)) return false;
-    if (era === '2010s' && (it.year < 2010 || it.year > 2019)) return false;
-    if (era === '2020s' && (it.year < 2020 || it.year > 2025)) return false;
-    if (year && year !== 'All' && String(it.year) !== year) return false;
-    if (
-      genre &&
-      genre !== 'All' &&
-      !it.genres.some((g) => g.toLowerCase() === genre.toLowerCase())
-    ) {
-      return false;
-    }
-    if (country && country !== 'All' && it.country.toLowerCase() !== country.toLowerCase()) {
-      return false;
-    }
-    if (network && network !== 'All' && it.network.toLowerCase() !== network.toLowerCase()) {
-      return false;
-    }
-    if (search) {
-      const hay = `${it.title} ${it.director} ${it.year} ${it.genres.join(' ')} ${it.country}`.toLowerCase();
-      if (!hay.includes(search)) return false;
-    }
-    return true;
+  const { items: pagedLocal, total } = await queryCatalogAsync({
+    type: typeParam,
+    era,
+    year,
+    genre,
+    country,
+    network,
+    search,
+    sort,
+    skip,
+    limit
   });
-
-  if (sort === 'rating') {
-    filtered = [...filtered].sort((a, b) => parseFloat(b.voteAverage) - parseFloat(a.voteAverage));
-  } else if (sort === 'year') {
-    filtered = [...filtered].sort((a, b) => b.year - a.year);
-  }
-
-  const total = filtered.length;
-  const pagedLocal = filtered.slice(skip, skip + limit).map(toLeanItem);
 
   if (pagedLocal.length > 0 || !search) {
     return NextResponse.json({ items: pagedLocal, total });

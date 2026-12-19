@@ -1,5 +1,5 @@
 import React from 'react';
-import { getInitialBrowserCatalog } from '@/lib/store';
+import { getBrowserCatalogAsync } from '@/lib/store';
 import CatalogBrowser from '@/components/CatalogBrowser';
 
 const SLUG_TO_CHIP: Record<string, string> = {
@@ -25,8 +25,8 @@ export default async function GenreDetailPage(context: {
   const normalized = (slug || '').toLowerCase();
 
   if (normalized === 'indonesia' || normalized === 'sinema-indonesia') {
-    const { items, totalCount } = getInitialBrowserCatalog({
-      filter: (x) => x.country === 'Indonesia' || x.country === 'ID'
+    const { items, totalCount } = await getBrowserCatalogAsync({
+      country: 'Indonesia'
     });
     const countries = ['Indonesia', 'United States', 'South Korea', 'Japan', 'United Kingdom'];
     return (
@@ -47,8 +47,8 @@ export default async function GenreDetailPage(context: {
     SLUG_TO_CHIP[normalized] ||
     normalized.charAt(0).toUpperCase() + normalized.slice(1).replace(/-/g, ' ');
 
-  const { items, totalCount } = getInitialBrowserCatalog({
-    filter: (x) => x.genres.some((g) => g.toLowerCase() === initialChip.toLowerCase())
+  const { items, totalCount } = await getBrowserCatalogAsync({
+    genre: initialChip
   });
 
   return (

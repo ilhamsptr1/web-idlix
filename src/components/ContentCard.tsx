@@ -14,15 +14,6 @@ interface ContentCardProps {
 
 const observerCallbacks = new WeakMap<Element, () => void>();
 let sharedObserver: IntersectionObserver | null = null;
-const prewarmedImdbSet = new Set<string>();
-
-function prewarmStream(item: CatalogItem) {
-  const imdb = item.imdbId;
-  if (!imdb || !imdb.startsWith('tt') || prewarmedImdbSet.has(imdb)) return;
-  prewarmedImdbSet.add(imdb);
-  const t = item.type === 'series' ? 'tv' : 'movie';
-  fetch(`/api/clean-embed?imdb=${encodeURIComponent(imdb)}&type=${t}&s=1&e=1&warm=1`).catch(() => {});
-}
 
 function getSharedObserver(): IntersectionObserver | null {
   if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return null;
@@ -121,9 +112,8 @@ function ContentCardComponent({
     <div
       ref={rootRef}
       className={`cx-card ${sizeClass}`}
-      onMouseEnter={() => prewarmStream(item)}
     >
-      <Link href={href} className="block">
+      <Link href={href} prefetch={false} className="block">
         <div className={`cx-card-frame ${isLandscape ? 'cx-card-frame--landscape' : 'cx-card-frame--poster'}`}>
           {formattedRank && (
             <div className="cx-top-ribbon" aria-label={`Peringkat Top ${formattedRank}`}>

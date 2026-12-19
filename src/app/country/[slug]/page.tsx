@@ -1,5 +1,5 @@
 import React from 'react';
-import { getCatalogCountries, getInitialBrowserCatalog } from '@/lib/store';
+import { getBrowserCatalogAsync, getCatalogCountries } from '@/lib/store';
 import CatalogBrowser from '@/components/CatalogBrowser';
 
 const SLUG_TO_COUNTRY: Record<string, string> = {
@@ -32,9 +32,8 @@ export default async function CountryDetailPage(context: {
   const country = SLUG_TO_COUNTRY[normalized] || titleCase(normalized);
   const isIndo = country === 'Indonesia';
 
-  const { items, totalCount } = getInitialBrowserCatalog({
-    filter: (x) =>
-      x.country.toLowerCase() === country.toLowerCase() || (isIndo && x.country === 'ID')
+  const { items, totalCount } = await getBrowserCatalogAsync({
+    country
   });
 
   const priority = ['Indonesia', 'United States', 'South Korea', 'Japan', 'United Kingdom'];
