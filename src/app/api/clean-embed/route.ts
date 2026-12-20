@@ -184,22 +184,22 @@ export async function GET(request: NextRequest) {
       background: #000;
       cursor: pointer;
     }
-    /* Native subtitle cues styling for fullscreen cinema viewing */
+    /* Native subtitle cues styling matching clean dark translucent caption box */
     video::cue {
       color: #ffffff !important;
-      background-color: transparent !important;
-      text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 3px 10px rgba(0, 0, 0, 0.98) !important;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif !important;
-      font-weight: 700 !important;
-      font-size: 26px !important;
-      line-height: 1.38 !important;
+      background-color: rgba(8, 8, 8, 0.75) !important;
+      text-shadow: none !important;
+      font-family: "Roboto", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+      font-weight: 400 !important;
+      font-size: clamp(15px, 2.2vw, 24px) !important;
+      line-height: 1.4 !important;
     }
-    /* Custom High-Visibility Liquid Glass Subtitle Overlay */
+    /* Custom Clean Translucent Dark Box Subtitle Overlay */
     #custom-sub-container {
       position: absolute;
-      left: 20px;
-      right: 20px;
-      bottom: 58px;
+      left: 16px;
+      right: 16px;
+      bottom: 46px;
       z-index: 50;
       display: flex;
       justify-content: center;
@@ -208,18 +208,22 @@ export async function GET(request: NextRequest) {
       transition: bottom 0.2s ease;
     }
     #custom-sub-box {
-      max-width: 88%;
-      padding: 0;
-      background: none !important;
+      display: inline-block;
+      max-width: min(88%, 920px);
+      padding: 4px 12px;
+      background-color: rgba(8, 8, 8, 0.75);
+      border-radius: 5px;
       border: none;
       color: #ffffff;
-      font-size: 30px;
-      font-weight: 700;
-      line-height: 1.38;
-      letter-spacing: 0.01em;
+      font-family: "Roboto", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: clamp(15px, 2.2vw, 24px);
+      font-weight: 400;
+      line-height: 1.4;
+      letter-spacing: 0.005em;
       text-align: center;
-      text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.8);
-      transition: font-size 0.15s ease, color 0.15s ease;
+      text-shadow: none;
+      box-sizing: border-box;
+      transition: font-size 0.15s ease, color 0.15s ease, background-color 0.15s ease;
     }
     #custom-sub-box.hidden {
       display: none;
@@ -362,9 +366,12 @@ export async function GET(request: NextRequest) {
         <div class="glass-pill" id="sub-size-controls" style="gap:4px;padding:4px 8px;">
           <span style="font-size:11px;color:rgba(255,255,255,0.75);margin-right:2px;">Ukuran Sub:</span>
           <button type="button" class="sub-size-btn" data-size="18px" data-key="small">Kecil</button>
-          <button type="button" class="sub-size-btn" data-size="24px" data-key="medium">Sedang</button>
-          <button type="button" class="sub-size-btn active" data-size="32px" data-key="large">Besar</button>
+          <button type="button" class="sub-size-btn active" data-size="24px" data-key="medium">Standar</button>
+          <button type="button" class="sub-size-btn" data-size="32px" data-key="large">Besar</button>
           <button type="button" class="sub-size-btn" data-size="40px" data-key="xlarge">Jumbo</button>
+          <span style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 3px;"></span>
+          <button type="button" class="sub-bg-btn active" data-bg="0.75" style="cursor:pointer;padding:4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.16);color:#fff;font-size:10.5px;font-weight:600;">Kotak Gelap</button>
+          <button type="button" class="sub-bg-btn" data-bg="0" style="cursor:pointer;padding:4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.8);font-size:10.5px;font-weight:600;">Tanpa Kotak</button>
           <span style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 3px;"></span>
           <button type="button" class="color-dot active" data-color="#ffffff" title="Putih Jernih" style="background:#ffffff;"></button>
           <button type="button" class="color-dot" data-color="#ffd60a" title="Kuning Bioskop" style="background:#ffd60a;"></button>
@@ -434,25 +441,37 @@ export async function GET(request: NextRequest) {
       const switcher = document.getElementById('server-switcher');
       const statusText = document.getElementById('stream-status-text');
       const subBox = document.getElementById('custom-sub-box');
-      const sizeBtns = document.querySelectorAll('.sub-size-btn');
+      const sizeBtns = document.querySelectorAll('#sub-size-controls .sub-size-btn');
+      const bgBtns = document.querySelectorAll('.sub-bg-btn');
       const colorDots = document.querySelectorAll('.color-dot');
 
-      // Subtitle style state (default: Besar 32px)
-      let currentSubSize = '32px';
+      // Default clean translucent dark caption box (24px regular white on rgba(8, 8, 8, 0.75))
+      let currentSubSize = '24px';
       let currentSubColor = '#ffffff';
-      let currentSubBgOpacity = 0.82;
+      let currentSubBgOpacity = 0.75;
 
       try {
-        const savedSize = localStorage.getItem('imovie_sub_size');
-        const savedColor = localStorage.getItem('imovie_sub_color');
+        const savedSize = localStorage.getItem('imovie_sub_size_v2');
+        const savedColor = localStorage.getItem('imovie_sub_color_v2');
+        const savedBg = localStorage.getItem('imovie_sub_bg_v2');
         if (savedSize) currentSubSize = savedSize;
         if (savedColor) currentSubColor = savedColor;
+        if (savedBg !== null && !isNaN(parseFloat(savedBg))) currentSubBgOpacity = parseFloat(savedBg);
       } catch (e) {}
 
       function applySubStyle() {
-        subBox.style.fontSize = currentSubSize;
+        subBox.style.fontSize = 'clamp(15px, 2.2vw, ' + currentSubSize + ')';
         subBox.style.color = currentSubColor;
-        subBox.style.background = 'none';
+        if (currentSubBgOpacity > 0.05) {
+          subBox.style.backgroundColor = 'rgba(8, 8, 8, ' + currentSubBgOpacity + ')';
+          subBox.style.padding = '4px 12px';
+          subBox.style.borderRadius = '5px';
+          subBox.style.textShadow = 'none';
+        } else {
+          subBox.style.backgroundColor = 'transparent';
+          subBox.style.padding = '2px 6px';
+          subBox.style.textShadow = '-1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 6px rgba(0,0,0,0.92)';
+        }
 
         sizeBtns.forEach(function(btn) {
           if (btn.getAttribute('data-size') === currentSubSize) {
@@ -460,6 +479,13 @@ export async function GET(request: NextRequest) {
           } else {
             btn.classList.remove('active');
           }
+        });
+
+        bgBtns.forEach(function(btn) {
+          const val = parseFloat(btn.getAttribute('data-bg') || '0.75');
+          const isAct = Math.abs(val - currentSubBgOpacity) < 0.15;
+          btn.style.background = isAct ? 'linear-gradient(135deg, #10b981, #059669)' : 'rgba(255,255,255,0.06)';
+          btn.style.borderColor = isAct ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.18)';
         });
 
         colorDots.forEach(function(dot) {
@@ -474,19 +500,37 @@ export async function GET(request: NextRequest) {
       sizeBtns.forEach(function(btn) {
         btn.addEventListener('click', function(e) {
           e.stopPropagation();
-          currentSubSize = btn.getAttribute('data-size') || '32px';
-          try { localStorage.setItem('imovie_sub_size', currentSubSize); } catch (err) {}
+          currentSubSize = btn.getAttribute('data-size') || '24px';
+          try { localStorage.setItem('imovie_sub_size_v2', currentSubSize); } catch (err) {}
           applySubStyle();
-          // Show instant preview if no cue is currently active
           if (subBox.classList.contains('hidden')) {
-            subBox.textContent = '[Preview Subtitle Indonesia] Ukuran: ' + btn.textContent;
+            subBox.textContent = 'Anginnya kencang sekali.';
             subBox.classList.remove('hidden');
             setTimeout(function() {
               updateActiveCueText();
             }, 2200);
           }
           try {
-            window.parent.postMessage({ type: 'IMOVIE_SUB_CHANGED', size: currentSubSize, color: currentSubColor }, '*');
+            window.parent.postMessage({ type: 'IMOVIE_SUB_CHANGED', size: currentSubSize, color: currentSubColor, bgOpacity: currentSubBgOpacity }, '*');
+          } catch (err) {}
+        });
+      });
+
+      bgBtns.forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          currentSubBgOpacity = parseFloat(btn.getAttribute('data-bg') || '0.75');
+          try { localStorage.setItem('imovie_sub_bg_v2', String(currentSubBgOpacity)); } catch (err) {}
+          applySubStyle();
+          if (subBox.classList.contains('hidden')) {
+            subBox.textContent = 'Anginnya kencang sekali.';
+            subBox.classList.remove('hidden');
+            setTimeout(function() {
+              updateActiveCueText();
+            }, 2200);
+          }
+          try {
+            window.parent.postMessage({ type: 'IMOVIE_SUB_CHANGED', size: currentSubSize, color: currentSubColor, bgOpacity: currentSubBgOpacity }, '*');
           } catch (err) {}
         });
       });
@@ -495,10 +539,10 @@ export async function GET(request: NextRequest) {
         dot.addEventListener('click', function(e) {
           e.stopPropagation();
           currentSubColor = dot.getAttribute('data-color') || '#ffffff';
-          try { localStorage.setItem('imovie_sub_color', currentSubColor); } catch (err) {}
+          try { localStorage.setItem('imovie_sub_color_v2', currentSubColor); } catch (err) {}
           applySubStyle();
           try {
-            window.parent.postMessage({ type: 'IMOVIE_SUB_CHANGED', size: currentSubSize, color: currentSubColor }, '*');
+            window.parent.postMessage({ type: 'IMOVIE_SUB_CHANGED', size: currentSubSize, color: currentSubColor, bgOpacity: currentSubBgOpacity }, '*');
           } catch (err) {}
         });
       });

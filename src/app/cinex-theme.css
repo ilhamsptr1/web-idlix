@@ -1684,6 +1684,28 @@ textarea:focus-visible,
   overflow-y: auto;
 }
 
+/* Default clean translucent dark caption box across native HTML5 video and Shaka text tracks */
+video::cue {
+  color: #ffffff;
+  background-color: rgba(8, 8, 8, 0.75);
+  font-family: 'Roboto', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 400;
+  line-height: 1.4;
+  text-shadow: none;
+}
+
+.shaka-text-container > div > span,
+.shaka-text-container > span > div > span {
+  background-color: rgba(8, 8, 8, 0.75);
+  color: #ffffff;
+  font-family: 'Roboto', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 400;
+  line-height: 1.4;
+  border-radius: 5px;
+  padding: 4px 12px;
+  text-shadow: none;
+}
+
 /* Reduced motion compliance (R-39) */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -571,9 +571,26 @@ export default function IMoviePlayer({
   const [showCcPanel, setShowCcPanel] = useState(false);
   const [showQualityPanel, setShowQualityPanel] = useState(false);
   const [ccColor, setCcColor] = useState('#ffffff');
-  const [ccSize, setCcSize] = useState<'18px' | '24px' | '32px' | '40px'>('32px');
-  const [ccBgOpacity, setCcBgOpacity] = useState(0);
+  const [ccSize, setCcSize] = useState<'18px' | '24px' | '32px' | '40px'>('24px');
+  const [ccBgOpacity, setCcBgOpacity] = useState(0.75);
   const [ccDelay, setCcDelay] = useState(0);
+  const [hudControlsVisible, setHudControlsVisible] = useState(true);
+  const hudHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedSize = localStorage.getItem('imovie_sub_size_v2');
+      const savedColor = localStorage.getItem('imovie_sub_color_v2');
+      const savedBg = localStorage.getItem('imovie_sub_bg_v2');
+      if (savedSize === '18px' || savedSize === '24px' || savedSize === '32px' || savedSize === '40px') {
+        setCcSize(savedSize);
+      }
+      if (savedColor) setCcColor(savedColor);
+      if (savedBg !== null && !Number.isNaN(Number(savedBg))) {
+        setCcBgOpacity(Number(savedBg));
+      }
+    } catch {}
+  }, []);
 
   // Calculate current active subtitle cue
   const activeCue = useMemo(() => {
@@ -590,6 +607,31 @@ export default function IMoviePlayer({
   const [theaterMode, setTheaterMode] = useState(false);
   const [dimmerActive, setDimmerActive] = useState(false);
   const [showEpisodeModal, setShowEpisodeModal] = useState(false);
+
+  const wakeHudControls = () => {
+    setHudControlsVisible(true);
+    if (hudHideTimerRef.current) clearTimeout(hudHideTimerRef.current);
+    if (hudPlaying || playerStatus === 'ready') {
+      hudHideTimerRef.current = setTimeout(() => {
+        setHudControlsVisible(false);
+      }, 3600);
+    }
+  };
+
+  useEffect(() => {
+    if (!hudPlaying && playerStatus !== 'ready') {
+      setHudControlsVisible(true);
+      if (hudHideTimerRef.current) clearTimeout(hudHideTimerRef.current);
+      return;
+    }
+    setHudControlsVisible(true);
+    hudHideTimerRef.current = setTimeout(() => {
+      setHudControlsVisible(false);
+    }, 3600);
+    return () => {
+      if (hudHideTimerRef.current) clearTimeout(hudHideTimerRef.current);
+    };
+  }, [hudPlaying, playerStatus, activeServerId]);
 
   const seasonsList = useMemo(() => {
     if (item.seasons && item.seasons.length > 0) return item.seasons;
@@ -1066,13 +1108,16 @@ export default function IMoviePlayer({
   const updateSubtitleConfig = (
     nextSize: '18px' | '24px' | '32px' | '40px',
     nextColor: string,
-    sizeLabel?: string
+    sizeLabel?: string,
+    nextBgOpacity: number = ccBgOpacity
   ) => {
     setCcSize(nextSize);
     setCcColor(nextColor);
+    setCcBgOpacity(nextBgOpacity);
     try {
-      localStorage.setItem('imovie_sub_size', nextSize);
-      localStorage.setItem('imovie_sub_color', nextColor);
+      localStorage.setItem('imovie_sub_size_v2', nextSize);
+      localStorage.setItem('imovie_sub_color_v2', nextColor);
+      localStorage.setItem('imovie_sub_bg_v2', String(nextBgOpacity));
     } catch {}
     try {
       iframeRef.current?.contentWindow?.postMessage(
@@ -1080,14 +1125,14 @@ export default function IMoviePlayer({
           type: 'IMOVIE_SUB_CONFIG',
           size: nextSize,
           color: nextColor,
-          bgOpacity: ccBgOpacity,
-          previewText: sizeLabel ? `[Preview Subtitle Indonesia] Ukuran: ${sizeLabel}` : undefined
+          bgOpacity: nextBgOpacity,
+          previewText: sizeLabel ? 'Anginnya kencang sekali.' : undefined
         },
         '*'
       );
     } catch {}
     if (sizeLabel) {
-      showToast(`Ukuran Subtitle: ${sizeLabel} (${nextSize})`);
+      showToast(`Tampilan Subtitle: ${sizeLabel}`);
     }
   };
 
@@ -1100,6 +1145,9 @@ export default function IMoviePlayer({
         }
         if (typeof d.color === 'string') {
           setCcColor(d.color);
+        }
+        if (typeof d.bgOpacity === 'number' && isFinite(d.bgOpacity)) {
+          setCcBgOpacity(d.bgOpacity);
         }
       }
     };
@@ -1122,24 +1170,27 @@ export default function IMoviePlayer({
   }, [isPlaying]);
 
 
-  // Apply FCC Subtitle Style Profile from appSettings.subtitleStyleProfile
   useEffect(() => {
+    let hasSavedBg = false;
+    try {
+      hasSavedBg = localStorage.getItem('imovie_sub_bg_v2') !== null;
+    } catch {}
+    if (hasSavedBg) return;
+
     if (appSettings.subtitleStyleProfile === 'transparent') {
       setCcBgOpacity(0);
       setCcColor('#ffffff');
-    } else if (appSettings.subtitleStyleProfile === 'classic') {
-      setCcBgOpacity(0);
-      setCcColor('#ffffff');
     } else if (appSettings.subtitleStyleProfile === 'large-text') {
-      setCcBgOpacity(0);
+      setCcBgOpacity(0.75);
       setCcColor('#ffd60a');
-      setCcSize('40px');
+      setCcSize('32px');
     } else if (appSettings.subtitleStyleProfile === 'outline') {
       setCcBgOpacity(0);
       setCcColor('#38bdf8');
     } else {
-      setCcBgOpacity(0);
+      setCcBgOpacity(0.75);
       setCcColor('#ffffff');
+      setCcSize('24px');
     }
   }, [appSettings.subtitleStyleProfile]);
 
@@ -1841,11 +1892,11 @@ export default function IMoviePlayer({
                 <div className="mb-2.5">
                   <span className="text-[11px] text-white/50 block mb-1">Ukuran Teks:</span>
                   <div className="flex gap-1.5 flex-wrap">
-                    {([['18px', 'Kecil'], ['24px', 'Sedang'], ['32px', 'Besar (Bioskop)'], ['40px', 'Jumbo']] as const).map(([sz, lbl]) => (
+                    {([['18px', 'Kecil'], ['24px', 'Standar (Default)'], ['32px', 'Besar'], ['40px', 'Jumbo']] as const).map(([sz, lbl]) => (
                       <button
                         key={sz}
                         type="button"
-                        onClick={() => updateSubtitleConfig(sz, ccColor, lbl)}
+                        onClick={() => updateSubtitleConfig(sz, ccColor, lbl, ccBgOpacity)}
                         className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                           ccSize === sz
                             ? 'text-white font-bold'
@@ -1856,6 +1907,34 @@ export default function IMoviePlayer({
                         {lbl}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div className="mb-2.5">
+                  <span className="text-[11px] text-white/50 block mb-1">Latar Kotak Subtitle:</span>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {([
+                      [0.75, 'Kotak Transparan (Default)'],
+                      [0.9, 'Kotak Pekat'],
+                      [0, 'Tanpa Kotak']
+                    ] as const).map(([op, lbl]) => {
+                      const active = Math.abs(ccBgOpacity - op) < 0.08;
+                      return (
+                        <button
+                          key={lbl}
+                          type="button"
+                          onClick={() => updateSubtitleConfig(ccSize, ccColor, lbl, op)}
+                          className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                            active
+                              ? 'text-white font-bold'
+                              : 'bg-white/8 text-white/70 hover:bg-white/15'
+                          }`}
+                          style={active ? { backgroundColor: '#e11d2e' } : undefined}
+                        >
+                          {lbl}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1872,7 +1951,7 @@ export default function IMoviePlayer({
                         key={col}
                         type="button"
                         title={label}
-                        onClick={() => updateSubtitleConfig(ccSize, col)}
+                        onClick={() => updateSubtitleConfig(ccSize, col, undefined, ccBgOpacity)}
                         style={{ backgroundColor: col }}
                         className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer ${
                           ccColor === col ? 'border-[#0a84ff] scale-125 shadow-lg' : 'border-black/50 hover:scale-110'
@@ -1880,6 +1959,28 @@ export default function IMoviePlayer({
                       />
                     ))}
                   </div>
+                </div>
+
+                <div className="mt-2.5 rounded-lg bg-zinc-800/80 px-3 py-2.5 flex justify-center items-center border border-white/10">
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      color: ccColor,
+                      fontSize: ccSize === '40px' ? '22px' : ccSize === '32px' ? '19px' : ccSize === '18px' ? '13px' : '16px',
+                      fontWeight: 400,
+                      fontFamily: "'Roboto', 'Inter', system-ui, -apple-system, sans-serif",
+                      lineHeight: 1.4,
+                      backgroundColor: ccBgOpacity > 0.05 ? `rgba(8, 8, 8, ${ccBgOpacity})` : 'transparent',
+                      padding: ccBgOpacity > 0.05 ? '3px 10px' : '1px 4px',
+                      borderRadius: '5px',
+                      textShadow:
+                        ccBgOpacity >= 0.35
+                          ? 'none'
+                          : '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000'
+                    }}
+                  >
+                    Anginnya kencang sekali.
+                  </span>
                 </div>
 
                 <div className="mt-3 pt-2 border-t border-white/10">
@@ -1992,6 +2093,8 @@ export default function IMoviePlayer({
         {/* Main 16:9 Cinema Video Frame */}
         <div
           ref={frameRef}
+          onMouseMove={wakeHudControls}
+          onTouchStart={wakeHudControls}
           className={
             frameFullscreen
               ? 'fixed inset-0 z-[200] w-screen h-[100dvh] bg-black overflow-hidden'
@@ -2100,7 +2203,9 @@ export default function IMoviePlayer({
                     );
                   }}
                   title="Jika subtitle bawaan player belum muncul, tampilkan Layar Subtitle Indonesia IMovie"
-                  className="absolute top-2 left-2 z-[45] h-8 px-3 rounded-full text-[11px] font-bold text-white border border-white/25 backdrop-blur-xl cursor-pointer"
+                  className={`absolute top-2 left-2 z-[45] h-8 px-3 rounded-full text-[11px] font-bold text-white border border-white/25 backdrop-blur-xl cursor-pointer transition-opacity duration-300 ${
+                    hudControlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  }`}
                   style={{ background: hudOverride ? '#e11d2e' : 'rgba(12, 14, 20, 0.88)' }}
                 >
                   {hudOverride ? 'CC · Pakai Sub Bawaan' : 'CC · Sub Indo Layar'}
@@ -2112,7 +2217,9 @@ export default function IMoviePlayer({
                   onClick={toggleFrameFullscreen}
                   aria-label={frameFullscreen ? 'Keluar layar penuh' : 'Layar penuh dengan subtitle'}
                   title={frameFullscreen ? 'Keluar layar penuh' : 'Layar penuh (subtitle tetap tampil)'}
-                  className="absolute top-2 right-2 z-[45] h-9 px-3 rounded-full text-xs font-bold text-white border border-white/25 backdrop-blur-xl cursor-pointer"
+                  className={`absolute top-2 right-2 z-[45] h-9 px-3 rounded-full text-xs font-bold text-white border border-white/25 backdrop-blur-xl cursor-pointer transition-opacity duration-300 ${
+                    hudControlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  }`}
                   style={{ background: 'rgba(12, 14, 20, 0.85)' }}
                 >
                   {frameFullscreen ? '✕ Keluar' : '⛶ Layar Penuh'}
@@ -2124,18 +2231,19 @@ export default function IMoviePlayer({
                     position: 'absolute',
                     left: 0,
                     right: 0,
-                    bottom: '50px',
+                    bottom: '44px',
                     zIndex: 40,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    padding: '0 20px',
+                    padding: '0 16px',
                     pointerEvents: 'none'
                   }}
                 >
-                  {/* Floating mini HUD timer bar */}
+                  {/* Auto-hiding mini HUD sync bar (fades out during playback so only the clean subtitle box remains) */}
+                  {hudControlsVisible && (
                   <div
-                    className="mb-2 px-3 py-1 rounded-full flex items-center gap-1.5 pointer-events-auto border border-white/20 shadow-2xl backdrop-blur-xl"
+                    className="mb-2 px-3 py-1 rounded-full flex items-center gap-1.5 pointer-events-auto border border-white/20 shadow-2xl backdrop-blur-xl transition-opacity duration-300"
                     style={{ background: 'rgba(12, 14, 20, 0.92)' }}
                   >
                     <span className="text-[10px] font-bold text-white/90 flex items-center gap-1">
@@ -2214,17 +2322,27 @@ export default function IMoviePlayer({
                       ✕
                     </button>
                   </div>
+                  )}
 
-                  {/* Active Cue Display or Reassuring Feedback */}
+                  {/* Active Cue Display matching clean dark translucent box style */}
                   {activeCue ? (
                     <div
-                      className="px-4 py-1.5 text-center font-bold max-w-4xl transition-all"
+                      className="text-center max-w-[88%] transition-opacity duration-150"
                       style={{
+                        display: 'inline-block',
                         color: ccColor,
-                        fontSize: ccSize,
-                        backgroundColor: 'transparent',
+                        fontSize: `clamp(15px, 2.2vw, ${ccSize})`,
+                        fontWeight: 400,
+                        fontFamily: "'Roboto', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                        lineHeight: 1.4,
+                        letterSpacing: '0.005em',
+                        backgroundColor: ccBgOpacity > 0.05 ? `rgba(8, 8, 8, ${ccBgOpacity})` : 'transparent',
+                        padding: ccBgOpacity > 0.05 ? '4px 12px' : '2px 6px',
+                        borderRadius: '5px',
                         textShadow:
-                          '-2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 3px 10px rgba(0,0,0,0.98), 0 0 16px rgba(0,0,0,0.85)'
+                          ccBgOpacity >= 0.35
+                            ? 'none'
+                            : '-1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 6px rgba(0,0,0,0.92)'
                       }}
                       dangerouslySetInnerHTML={{ __html: activeCue.text.replace(/\n/g, '<br/>') }}
                     />
