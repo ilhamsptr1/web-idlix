@@ -13,7 +13,14 @@ const SLUG_TO_COUNTRY: Record<string, string> = {
   korea: 'South Korea',
   japan: 'Japan',
   'united-kingdom': 'United Kingdom',
-  uk: 'United Kingdom'
+  uk: 'United Kingdom',
+  india: 'India',
+  bollywood: 'India',
+  thailand: 'Thailand',
+  china: 'China',
+  'hong-kong': 'Hong Kong',
+  france: 'France',
+  spain: 'Spain'
 };
 
 function titleCase(slug: string): string {
@@ -36,7 +43,17 @@ export default async function CountryDetailPage(context: {
     country
   });
 
-  const priority = ['Indonesia', 'United States', 'South Korea', 'Japan', 'United Kingdom'];
+  const priority = [
+    'Indonesia',
+    'United States',
+    'South Korea',
+    'Japan',
+    'India',
+    'Thailand',
+    'China',
+    'Hong Kong',
+    'United Kingdom'
+  ];
   const others = getCatalogCountries().filter(
     (c): c is string => Boolean(c) && !priority.includes(c)
   );

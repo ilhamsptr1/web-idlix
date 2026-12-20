@@ -4,7 +4,18 @@ import CatalogBrowser from '@/components/CatalogBrowser';
 
 export default function CountryPage() {
   const { items, totalCount } = getInitialBrowserCatalog({ type: 'all' });
-  const priorityCountries = ['United States', 'South Korea', 'Japan', 'United Kingdom'];
+  const priorityCountries = [
+    'United States',
+    'Indonesia',
+    'South Korea',
+    'Japan',
+    'India',
+    'Thailand',
+    'China',
+    'Hong Kong',
+    'United Kingdom',
+    'France'
+  ];
   const otherCountries = getCatalogCountries()
     .filter((c): c is string => Boolean(c) && !priorityCountries.includes(c));
   const countries = [...priorityCountries, ...otherCountries];
@@ -12,7 +23,7 @@ export default function CountryPage() {
   return (
     <CatalogBrowser
       title="Browse Global Cinema by Country"
-      subtitle="Jelajahi 8.200+ film dan serial TV internasional berdasarkan negara produksi lengkap dengan Subtitle Bahasa Indonesia."
+      subtitle="Jelajahi 20.700+ film dan serial TV internasional berdasarkan negara produksi lengkap dengan Subtitle Bahasa Indonesia."
       items={items}
       totalCatalogCount={totalCount}
       filterChips={countries}

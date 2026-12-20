@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
 
       const rawYear = String(meta.year || meta.releaseInfo || '2024').match(/\d{4}/);
       const itemYear = rawYear ? parseInt(rawYear[0], 10) : 2024;
-      if (itemYear > 2025) continue;
+      if (itemYear > 2026) continue;
 
       const slug = slugify(meta.name || 'Title', itemYear, imdbId);
       const runtimeMatch = String(meta.runtime || '115 min').match(/\d+/);

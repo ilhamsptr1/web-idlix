@@ -18,7 +18,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Apakah perlu mendaftar akun atau berlangganan untuk menonton?',
-    a: 'Tidak perlu. Seluruh katalog 19.500+ film dan serial (termasuk 2.223 film bioskop Indonesia) dapat langsung diputar dari browser tanpa registrasi.'
+    a: 'Tidak perlu. Seluruh katalog 20.700+ film dan serial (termasuk film bioskop Hollywood, Asia, Anime, Bollywood, dan Indonesia) dapat langsung diputar dari browser tanpa registrasi.'
   },
   {
     q: 'Bagaimana cara memilih Season dan Episode untuk serial atau K-Drama?',
@@ -141,12 +141,12 @@ export default function HomeView({
   const heroSlides = useMemo(
     () =>
       [
+        catalog.find((x) => x.slug === 'the-odyssey-2026'),
+        catalog.find((x) => x.slug === 'avatar-fire-and-ash-2025-tt1757678'),
         catalog.find((x) => x.slug === 'dune-part-two-2024'),
         catalog.find((x) => x.slug === 'deadpool-and-wolverine-2024'),
-        catalog.find((x) => x.slug === 'oppenheimer-2023'),
         catalog.find((x) => x.slug === 'mencuri-raden-saleh-2022-836225') ||
           catalog.find((x) => x.slug === 'mencuri-raden-saleh-2022'),
-        catalog.find((x) => x.slug === 'the-batman-2022'),
         ...catalog.slice(0, 8)
       ]
         .filter((x): x is CatalogItem => Boolean(x) && Boolean(x.backdrop || x.poster))
@@ -204,16 +204,16 @@ export default function HomeView({
     const indoItems = catalog.filter(isIndo);
 
     const priorityTop10 = [
+      'the-odyssey-2026',
+      'avatar-fire-and-ash-2025-tt1757678',
+      'zootopia-2-2025-tt26443597',
+      'spider-man-brand-new-day-2026-tt22084616',
+      'superman-2025-tt5950044',
+      'a-minecraft-movie-2025',
+      'jurassic-world-rebirth-2025-tt31036941',
       'dune-part-two-2024',
-      'deadpool-and-wolverine-2024',
-      'oppenheimer-2023',
-      'shogun-2024',
-      'the-batman-2022',
-      'spider-man-no-way-home-2021',
-      'the-penguin-2024',
-      'john-wick-chapter-4-2023',
-      'cyberpunk-edgerunners-2022',
-      'breaking-bad-2008-tt0903747'
+      'sinners-2025-tt31193180',
+      'deadpool-and-wolverine-2024'
     ];
 
     const top10List = [
@@ -226,7 +226,7 @@ export default function HomeView({
     const top10Set = new Set(top10List.map((x) => x.slug));
 
     const trendingList = movies
-      .filter((x) => !isIndo(x) && !top10Set.has(x.slug) && x.year >= 2021 && parseFloat(x.voteAverage || '0') >= 6.8)
+      .filter((x) => !isIndo(x) && !top10Set.has(x.slug) && x.year >= 2021 && parseFloat(x.voteAverage || '0') >= 6.4)
       .slice(0, 18);
 
     const priorityIndoSlugs = [
@@ -262,7 +262,7 @@ export default function HomeView({
         (x) =>
           x.country === 'South Korea' ||
           x.originalLanguage === 'ko' ||
-          (!isIndo(x) && ['Japan', 'Thailand', 'China'].includes(x.country) && x.type === 'series')
+          (!isIndo(x) && ['Japan', 'Thailand', 'China', 'Hong Kong', 'India'].includes(x.country))
       )
       .slice(0, 18);
 
