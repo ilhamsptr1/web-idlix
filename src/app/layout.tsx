@@ -12,8 +12,12 @@ export const metadata: Metadata = {
   description:
     'Streaming film bioskop, serial TV, anime, K-Drama, dan film Indonesia full movie dengan Subtitle Bahasa Indonesia.',
   icons: {
-    icon: [{ url: '/favicon-64.png', type: 'image/png' }],
-    apple: '/apple-touch-icon.png'
+    icon: [
+      { url: '/favicon.svg?v=2', type: 'image/svg+xml' },
+      { url: '/favicon-64.png?v=2', sizes: '64x64', type: 'image/png' }
+    ],
+    shortcut: '/favicon-64.png?v=2',
+    apple: '/apple-touch-icon.png?v=2'
   }
 };
 

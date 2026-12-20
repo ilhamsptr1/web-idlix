@@ -1233,7 +1233,7 @@ export default function IMoviePlayer({
                 <span>Detail</span>
               </button>
             )}
-            <img src="/imovie-logo.png" alt="IMovie" width={20} height={20} className="h-4 w-auto shrink-0" />
+            <img src="/imovie-icon.svg" alt="IMovie" width={20} height={20} className="h-4 w-4 shrink-0" />
             <div className="min-w-0">
               <div className="text-sm font-semibold text-white truncate">
                 {item.title}

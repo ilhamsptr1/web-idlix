@@ -377,9 +377,9 @@ export default function SiteHeader() {
         <div className="cx-container cx-header-inner">
           <Link href="/" aria-label="IMovie beranda" className="cx-brand">
             <img
-              src="/imovie-logo.png"
+              src="/imovie-icon.svg"
               alt=""
-              width={36}
+              width={32}
               height={32}
               className="cx-brand-logo"
             />
@@ -771,7 +771,7 @@ export default function SiteHeader() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="cx-brand"
               >
-                <img src="/imovie-logo.png" alt="" width={28} height={28} className="cx-brand-logo" />
+                <img src="/imovie-icon.svg" alt="" width={28} height={28} className="cx-brand-logo" />
                 <span className="text-lg font-extrabold text-white">IMovie</span>
               </Link>
               <button

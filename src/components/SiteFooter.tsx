@@ -26,7 +26,7 @@ export default function SiteFooter() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
           <div className="flex items-center gap-3">
             <img
-              src="/imovie-logo.png"
+              src="/imovie-icon.svg"
               alt="IMovie"
               width={28}
               height={28}
