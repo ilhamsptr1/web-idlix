@@ -7,28 +7,31 @@ import ContentCard from './ContentCard';
 import ServiceStrip from './ServiceStrip';
 import { useApp } from '@/context/AppContext';
 
-const FAQ_ITEMS = [
-  {
-    q: 'Apakah semua film dan series memiliki subtitle Bahasa Indonesia?',
-    a: 'Ya, seluruh katalog film, anime, drama Asia, dan serial di IMovie dilengkapi Subtitle Bahasa Indonesia. Pada film internasional, tombol CC Sub Indo aktif otomatis di dalam pemutar utama.'
-  },
-  {
-    q: 'Bagaimana jika pemutar video buffering atau tidak merespons?',
-    a: 'Setiap judul memiliki hingga 8 server streaming cadangan di bawah layar pemutar. Jika server utama lambat di jaringan Anda, klik server alternatif tanpa memuat ulang halaman.'
-  },
-  {
-    q: 'Apakah perlu mendaftar akun atau berlangganan untuk menonton?',
-    a: 'Tidak perlu. Seluruh katalog 20.700+ film dan serial (termasuk film bioskop Hollywood, Asia, Anime, Bollywood, dan Indonesia) dapat langsung diputar dari browser tanpa registrasi.'
-  },
-  {
-    q: 'Bagaimana cara memilih Season dan Episode untuk serial atau K-Drama?',
-    a: 'Buka halaman detail series, lalu pilih Season dan klik judul episode pada daftar Episodes di bawah area pemutar.'
-  },
-  {
-    q: 'Apakah IMovie nyaman dibuka di HP, tablet, atau Smart TV?',
-    a: 'Ya. Antarmuka IMovie responsif penuh di Android, iPhone, iPad, laptop, hingga browser Smart TV, serta dapat disimpan sebagai aplikasi layar utama (PWA).'
-  }
-];
+function buildFaqItems(totalCount?: number) {
+  const formatted = String(totalCount || 21900).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return [
+    {
+      q: 'Apakah semua film dan series memiliki subtitle Bahasa Indonesia?',
+      a: 'Ya, seluruh katalog film, anime, drama Asia, dan serial di IMovie dilengkapi Subtitle Bahasa Indonesia. Pada film internasional, tombol CC Sub Indo aktif otomatis di dalam pemutar utama.'
+    },
+    {
+      q: 'Bagaimana jika pemutar video buffering atau tidak merespons?',
+      a: 'Setiap judul memiliki hingga 8 server streaming cadangan di bawah layar pemutar. Jika server utama lambat di jaringan Anda, klik server alternatif tanpa memuat ulang halaman.'
+    },
+    {
+      q: 'Apakah perlu mendaftar akun atau berlangganan untuk menonton?',
+      a: `Tidak perlu. Seluruh katalog ${formatted} film dan serial (termasuk film bioskop Hollywood, Asia, Anime, Bollywood, dan Indonesia) dapat langsung diputar dari browser tanpa registrasi.`
+    },
+    {
+      q: 'Bagaimana cara memilih Season dan Episode untuk serial atau K-Drama?',
+      a: 'Buka halaman detail series, lalu pilih Season dan klik judul episode pada daftar Episodes di bawah area pemutar.'
+    },
+    {
+      q: 'Apakah IMovie nyaman dibuka di HP, tablet, atau Smart TV?',
+      a: 'Ya. Antarmuka IMovie responsif penuh di Android, iPhone, iPad, laptop, hingga browser Smart TV, serta dapat disimpan sebagai aplikasi layar utama (PWA).'
+    }
+  ];
+}
 
 export interface CatalogEraStats {
   total: number;
@@ -512,7 +515,7 @@ export default function HomeView({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {FAQ_ITEMS.map((faq, idx) => {
+            {buildFaqItems(eraStats?.total).map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (
                 <div

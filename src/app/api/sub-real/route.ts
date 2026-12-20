@@ -524,33 +524,24 @@ export async function GET(request: NextRequest) {
       const targetWyzieLang = lang === 'id' ? 'id' : 'en';
       const primaryWyzieId = imdb || tmdb;
 
-      // Query Wyzie, OpenSubtitles v3, and NontonGo <track> metadata concurrently.
-      const [wyziePrimaryRes, wyzieSecondaryRes, osRes, ngRes] = await Promise.allSettled([
-        fetchWyzieTracks(
-          primaryWyzieId,
-          targetWyzieLang,
-          type,
-          season,
-          episode,
-          lang === 'id' ? 'wyzie-id' : 'wyzie-en'
-        ),
-        imdb && tmdb
-          ? fetchWyzieTracks(
-              tmdb,
-              targetWyzieLang,
-              type,
-              season,
-              episode,
-              lang === 'id' ? 'wyzie-tmdb-id' : 'wyzie-tmdb-en'
-            )
-          : Promise.resolve([] as TrackCandidate[]),
+      const vdrkBase = tmdb
+        ? type === 'tv'
+          ? `https://cache.vdrk.site/v3/tv/${encodeURIComponent(tmdb)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}`
+          : `https://cache.vdrk.site/v3/movie/${encodeURIComponent(tmdb)}`
+        : '';
+      const vdrkIndo: TrackCandidate[] = vdrkBase
+        ? [{ src: `${vdrkBase}/Indonesian.vtt`, tag: 'vdrk-id', needsUpstreamHeaders: true }]
+        : [];
+      const vdrkEng: TrackCandidate[] = vdrkBase
+        ? [{ src: `${vdrkBase}/English.vtt`, tag: 'vdrk-en', needsUpstreamHeaders: true }]
+        : [];
+
+      // Check uncapped subtitle indexes first to preserve the daily 1,000-call Wyzie API quota.
+      const [osRes, ngRes] = await Promise.allSettled([
         fetchOpenSubtitlesTracks(imdb, type, season, episode),
         fetchNontonGoTracks(imdb, type, season, episode)
       ]);
 
-      const wyziePrimary = wyziePrimaryRes.status === 'fulfilled' ? wyziePrimaryRes.value : [];
-      const wyzieSecondary =
-        wyzieSecondaryRes.status === 'fulfilled' ? wyzieSecondaryRes.value : [];
       const osTracks =
         osRes.status === 'fulfilled' ? osRes.value : { indo: [], eng: [], other: [] };
       const ngTracks = ngRes.status === 'fulfilled' ? ngRes.value : { indo: [], eng: [] };
@@ -563,32 +554,59 @@ export async function GET(request: NextRequest) {
           return true;
         });
 
-      const nativeCandidates =
+      const freeNativeCandidates =
         lang === 'id'
-          ? dedupe([...wyziePrimary, ...wyzieSecondary, ...osTracks.indo, ...ngTracks.indo])
-          : dedupe([...wyziePrimary, ...wyzieSecondary, ...osTracks.eng, ...ngTracks.eng]);
+          ? dedupe([...vdrkIndo, ...osTracks.indo, ...ngTracks.indo])
+          : dedupe([...vdrkEng, ...osTracks.eng, ...ngTracks.eng]);
 
-      let resolved = await downloadFirstValidTrack(nativeCandidates.slice(0, 6));
+      let resolved = await downloadFirstValidTrack(freeNativeCandidates.slice(0, 5));
 
-      // Fallback for Indonesian: translate an English track (or Romance/Germanic track) if no native Indonesian exists yet.
+      if (!resolved && primaryWyzieId) {
+        let wyzieTracks = await fetchWyzieTracks(
+          primaryWyzieId,
+          targetWyzieLang,
+          type,
+          season,
+          episode,
+          lang === 'id' ? 'wyzie-id' : 'wyzie-en'
+        );
+        if (!wyzieTracks.length && imdb && tmdb) {
+          wyzieTracks = await fetchWyzieTracks(
+            tmdb,
+            targetWyzieLang,
+            type,
+            season,
+            episode,
+            lang === 'id' ? 'wyzie-tmdb-id' : 'wyzie-tmdb-en'
+          );
+        }
+        resolved = await downloadFirstValidTrack(dedupe(wyzieTracks).slice(0, 4));
+      }
+
       if (!resolved && lang === 'id') {
-        const [wyzieEnImdb, wyzieEnTmdb] = await Promise.all([
-          primaryWyzieId
-            ? fetchWyzieTracks(primaryWyzieId, 'en', type, season, episode, 'wyzie-en')
-            : Promise.resolve([]),
-          imdb && tmdb
-            ? fetchWyzieTracks(tmdb, 'en', type, season, episode, 'wyzie-tmdb-en')
-            : Promise.resolve([])
-        ]);
-
-        const englishCandidates = dedupe([
+        const freeEnglishCandidates = dedupe([
           ...ngTracks.eng,
-          ...wyzieEnImdb,
-          ...wyzieEnTmdb,
+          ...vdrkEng,
           ...osTracks.eng,
           ...osTracks.other
         ]);
-        const baseEn = await downloadFirstValidTrack(englishCandidates.slice(0, 4));
+        let baseEn = await downloadFirstValidTrack(freeEnglishCandidates.slice(0, 4));
+
+        if (!baseEn && primaryWyzieId) {
+          let wyzieEn = await fetchWyzieTracks(
+            primaryWyzieId,
+            'en',
+            type,
+            season,
+            episode,
+            'wyzie-en'
+          );
+          if (!wyzieEn.length && imdb && tmdb) {
+            wyzieEn = await fetchWyzieTracks(tmdb, 'en', type, season, episode, 'wyzie-tmdb-en');
+          }
+          baseEn = await downloadFirstValidTrack(dedupe(wyzieEn).slice(0, 3));
+        }
+
         if (baseEn) {
           const translatedCues = await translateCues(baseEn.cues);
           resolved = { cues: translatedCues, tag: 'english-translated-id' };

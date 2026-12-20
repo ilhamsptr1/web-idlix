@@ -20,10 +20,12 @@ export default function CountryPage() {
     .filter((c): c is string => Boolean(c) && !priorityCountries.includes(c));
   const countries = [...priorityCountries, ...otherCountries];
 
+  const formattedTotal = String(totalCount || 21900).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
   return (
     <CatalogBrowser
       title="Browse Global Cinema by Country"
-      subtitle="Jelajahi 20.700+ film dan serial TV internasional berdasarkan negara produksi lengkap dengan Subtitle Bahasa Indonesia."
+      subtitle={`Jelajahi ${formattedTotal} film dan serial TV internasional berdasarkan negara produksi lengkap dengan Subtitle Bahasa Indonesia.`}
       items={items}
       totalCatalogCount={totalCount}
       filterChips={countries}
