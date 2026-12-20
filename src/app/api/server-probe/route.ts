@@ -128,13 +128,13 @@ async function probeVidLink(
         detail: 'Halaman stream kosong'
       };
     }
-    const baseScore = isIndo ? 156 : 124;
+    const baseScore = isIndo ? 156 : 128;
     return {
       id: 'vidlink-pro',
       status: 'reachable',
       latencyMs: ms,
       score: baseScore + latencyBonus(ms),
-      detail: isIndo ? 'Server Film Indo HD siap (verifikasi judul otomatis)' : 'Stream HD siap'
+      detail: isIndo ? 'Server Film Indo HD siap (verifikasi judul otomatis)' : 'Stream HD siap + Sub Indo sinkron'
     };
   } catch {
     return {

@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
   const type = sp.get('type') === 'tv' ? 'tv' : 'movie';
   const season = sp.get('s') || '1';
   const episode = sp.get('e') || '1';
+  const dur = (sp.get('dur') || '0').trim() || '0';
   const fallbackTitle = (sp.get('title') || '').trim() || 'IMovie 4K Cinema';
   const fallbackBackdrop = (sp.get('backdrop') || '').trim();
   const serverIndex = Number(sp.get('srv') || '0') || 0;
@@ -54,9 +55,10 @@ export async function GET(request: NextRequest) {
     const reqOrigin = request.nextUrl.origin.startsWith('https://')
       ? request.nextUrl.origin
       : 'https://imovie.web.id';
-    const subQueryPath = `/api/sub-real?imdb=${encodeURIComponent(imdb)}&tmdb=${encodeURIComponent(tmdbId)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`;
+    const subQueryPath = `/api/sub-real?imdb=${encodeURIComponent(imdb)}&tmdb=${encodeURIComponent(tmdbId)}&type=${type}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}&dur=${encodeURIComponent(dur)}`;
     const absSubIndoUrl = `${reqOrigin}${subQueryPath}&lang=id`;
     const subEmbedParams = `sub_url=${encodeURIComponent(absSubIndoUrl)}&sub_label=${encodeURIComponent('Bahasa Indonesia')}`;
+    const vidlinkSubParams = `sub_file=${encodeURIComponent(absSubIndoUrl)}&sub_label=${encodeURIComponent('Bahasa Indonesia')}`;
 
     const buildFallbackChain = (): string[] => {
       const chain: string[] = [];
@@ -87,18 +89,11 @@ export async function GET(request: NextRequest) {
             : `https://www.2embed.cc/embed/${encodeURIComponent(imdb)}`
         );
       }
-      if (imdb && tmdbId) {
-        // Skip SmashyStream on Indonesian titles when it returns 404 placeholder
+      if (tmdbId) {
         chain.push(
           type === 'tv'
-            ? `https://vidlink.pro/tv/${encodeURIComponent(tmdbId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}?autoplay=true&primaryColor=e11d2e`
-            : `https://vidlink.pro/movie/${encodeURIComponent(tmdbId)}?autoplay=true&primaryColor=e11d2e`
-        );
-      } else if (tmdbId) {
-        chain.push(
-          type === 'tv'
-            ? `https://vidlink.pro/tv/${encodeURIComponent(tmdbId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}?autoplay=true&primaryColor=e11d2e`
-            : `https://vidlink.pro/movie/${encodeURIComponent(tmdbId)}?autoplay=true&primaryColor=e11d2e`
+            ? `https://vidlink.pro/tv/${encodeURIComponent(tmdbId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}?autoplay=true&primaryColor=e11d2e&${vidlinkSubParams}`
+            : `https://vidlink.pro/movie/${encodeURIComponent(tmdbId)}?autoplay=true&primaryColor=e11d2e&${vidlinkSubParams}`
         );
       }
       return [...new Set(chain)];
@@ -508,22 +503,44 @@ export async function GET(request: NextRequest) {
         });
       });
 
-      // Listen for subtitle configuration messages from parent toolbar and PLAYER_EVENT from nested embeds
       window.addEventListener('message', function(ev) {
         const d = ev && ev.data;
-        if (d && d.type === 'PLAYER_EVENT' && d.data) {
-          if (typeof d.data.currentTime === 'number' && isFinite(d.data.currentTime)) {
-            fallbackElapsed = d.data.currentTime;
+        if (!d || typeof d !== 'object') return;
+        if (d.type === 'PLAYER_EVENT' && d.data) {
+          const reported = typeof d.data.currentTime === 'number' && isFinite(d.data.currentTime)
+            ? d.data.currentTime
+            : (typeof d.data.player_progress === 'number' && isFinite(d.data.player_progress) ? d.data.player_progress : null);
+          if (reported !== null && reported >= 0) {
+            fallbackLiveClock = true;
+            fallbackElapsed = reported;
           }
-          if (d.data.event === 'play' || d.data.event === 'timeupdate') {
+          const st = String(d.data.event || d.data.player_status || '').toLowerCase();
+          if (st === 'play' || st === 'playing' || st === 'timeupdate') {
             isFallbackPlaying = true;
-          } else if (d.data.event === 'pause' || d.data.event === 'ended') {
+          } else if (st === 'pause' || st === 'paused' || st === 'ended') {
             isFallbackPlaying = false;
           }
+          try { if (window.parent && window.parent !== window) window.parent.postMessage(d, '*'); } catch (err) {}
           updateActiveCueText();
           return;
         }
-        if (d && d.type === 'IMOVIE_SUB_CONFIG') {
+        if (d.type === 'MEDIA_DATA' && d.data && typeof d.data === 'object') {
+          const entry = ${JSON.stringify(tmdbId)} ? d.data[${JSON.stringify(tmdbId)}] : null;
+          const watched = entry && entry.progress && entry.progress.watched;
+          if (typeof watched === 'number' && isFinite(watched) && watched >= 0) {
+            fallbackLiveClock = true;
+            fallbackElapsed = watched;
+            isFallbackPlaying = true;
+            updateActiveCueText();
+          }
+          try { if (window.parent && window.parent !== window) window.parent.postMessage(d, '*'); } catch (err) {}
+          return;
+        }
+        if (d.type === 'PLAYER_TITLE' || d.type === 'TV_INFO' || d.type === 'MEDIA_NOT_FOUND') {
+          try { if (window.parent && window.parent !== window) window.parent.postMessage(d, '*'); } catch (err) {}
+          return;
+        }
+        if (d.type === 'IMOVIE_SUB_CONFIG') {
           if (d.size) currentSubSize = d.size;
           if (d.color) currentSubColor = d.color;
           if (typeof d.bgOpacity === 'number') currentSubBgOpacity = d.bgOpacity;
@@ -541,15 +558,17 @@ export async function GET(request: NextRequest) {
 
       applySubStyle();
 
-      // ===== Real subtitles (own VTT parser, synchronized to video time + adjustable delay) =====
       let cues = [];
       let subDelay = 0;
       let subLang = 'id';
       let lastCueKey = '';
       let isFallbackMode = false;
+      let fallbackHasEmbeddedSubs = false;
+      let manualFallbackOverlay = false;
+      let fallbackLiveClock = false;
       let fallbackElapsed = initialStartTime > 0 ? initialStartTime : 0;
       let fallbackTimer = null;
-      let isFallbackPlaying = true;
+      let isFallbackPlaying = false;
 
       const timeLabel = document.getElementById('sub-time-label');
       const pauseToggle = document.getElementById('sub-pause-toggle');
@@ -566,9 +585,11 @@ export async function GET(request: NextRequest) {
       if (pauseToggle) {
         pauseToggle.addEventListener('click', function(e) {
           e.stopPropagation();
+          manualFallbackOverlay = true;
           isFallbackPlaying = !isFallbackPlaying;
           pauseToggle.textContent = isFallbackPlaying ? '⏸ Jeda' : '▶ Putar';
           pauseToggle.classList.toggle('active', !isFallbackPlaying);
+          updateActiveCueText();
         });
       }
       if (skipBackBtn) {
@@ -712,6 +733,10 @@ export async function GET(request: NextRequest) {
       function updateActiveCueText() {
         try {
           if (subLang === 'off' || !cues.length) { subBox.classList.add('hidden'); return; }
+          if (isFallbackMode && fallbackHasEmbeddedSubs && !manualFallbackOverlay) {
+            subBox.classList.add('hidden');
+            return;
+          }
           const curTime = isFallbackMode ? fallbackElapsed : (video ? video.currentTime : 0);
           if (timeLabel) timeLabel.textContent = fmtClock(curTime);
           const now = curTime - subDelay;
@@ -764,40 +789,50 @@ export async function GET(request: NextRequest) {
         backdrop.classList.add('hidden');
         if (video) video.style.display = 'none';
 
+        var useIdx = (typeof chainIdx === 'number') ? chainIdx : 0;
+        var url = fallbackChain[useIdx] || fallbackUrl;
+
         isFallbackMode = true;
+        fallbackHasEmbeddedSubs = /sub_url=|sub_file=/i.test(url);
+        manualFallbackOverlay = false;
+        fallbackLiveClock = false;
         isFallbackPlaying = false;
         fallbackElapsed = initialStartTime > 0 ? initialStartTime : 0;
+        subBox.classList.add('hidden');
         if (pauseToggle) {
           pauseToggle.textContent = '▶ Putar';
           pauseToggle.classList.add('active');
         }
-        statusText.textContent = 'Tekan ▶ Putar (menu ⚙) saat film mulai agar subtitle sinkron';
+        statusText.textContent = fallbackHasEmbeddedSubs
+          ? 'Subtitle Indonesia bawaan player aktif dan sinkron otomatis'
+          : 'Tekan ▶ Putar (menu ⚙) saat film mulai agar subtitle sinkron';
         if (fallbackTimer) clearInterval(fallbackTimer);
         fallbackTimer = setInterval(function() {
-          if (isFallbackPlaying) {
+          if (isFallbackPlaying && !fallbackLiveClock) {
             fallbackElapsed += 0.25;
             updateActiveCueText();
           }
         }, 250);
 
-        var useIdx = (typeof chainIdx === 'number') ? chainIdx : 0;
-        var url = fallbackChain[useIdx] || fallbackUrl;
-
         var existingIfr = document.getElementById('fallback-embed-frame');
         if (existingIfr) existingIfr.remove();
 
-        // Render fallback server switcher buttons
         var fbSwitcher = document.getElementById('fallback-server-switcher');
         if (fbSwitcher) {
           fbSwitcher.style.display = 'flex';
-          // Clear old buttons (keep label span)
           while (fbSwitcher.children.length > 1) fbSwitcher.removeChild(fbSwitcher.lastChild);
-          var labels = ['MultiEmbed', '2Embed', 'VidSrc', 'AutoEmbed', 'Smashy'];
           fallbackChain.forEach(function(u, i) {
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'server-btn' + (i === useIdx ? ' active' : '');
-            btn.textContent = (labels[i] || ('Embed ' + (i + 1)));
+            var lbl = u.indexOf('multiembed') !== -1
+              ? (u.indexOf('tmdb=1') !== -1 ? 'MultiEmbed TMDB' : 'MultiEmbed IMDb')
+              : u.indexOf('vsembed') !== -1
+              ? 'VidSrc'
+              : u.indexOf('vidlink') !== -1
+              ? 'VidLink HD'
+              : '2Embed';
+            btn.textContent = lbl;
             btn.onclick = function(e) {
               e.stopPropagation();
               loadFallbackIframe(i);
@@ -1101,6 +1136,7 @@ export async function GET(request: NextRequest) {
         centerPlay.classList.add('hidden');
         enableDefaultTrack();
         wakeTopBar();
+        try { window.parent.postMessage({ type: 'PLAYER_EVENT', data: { event: 'play', currentTime: video.currentTime, duration: video.duration || 0 } }, '*'); } catch (e) {}
       });
 
       video.addEventListener('timeupdate', function() {
@@ -1110,6 +1146,7 @@ export async function GET(request: NextRequest) {
           centerPlay.classList.add('hidden');
         }
         updateActiveCueText();
+        try { window.parent.postMessage({ type: 'PLAYER_EVENT', data: { event: 'timeupdate', currentTime: video.currentTime, duration: video.duration || 0 } }, '*'); } catch (e) {}
       });
 
       video.addEventListener('pause', function() {
@@ -1117,6 +1154,7 @@ export async function GET(request: NextRequest) {
         if (!video.seeking) {
           centerPlay.classList.remove('hidden');
         }
+        try { window.parent.postMessage({ type: 'PLAYER_EVENT', data: { event: 'pause', currentTime: video.currentTime, duration: video.duration || 0 } }, '*'); } catch (e) {}
       });
 
       video.addEventListener('waiting', function() {

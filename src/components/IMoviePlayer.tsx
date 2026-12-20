@@ -190,11 +190,12 @@ export default function IMoviePlayer({
 
   const servers: ServerOption[] = useMemo(() => {
     const mediaType = isSeries ? 'tv' : 'movie';
+    const expectedDurSec = Math.max(0, Math.round((item.runtime || 0) * 60));
     const cleanTitle = `${item.title} (${item.year})`;
     const cleanBackdrop = item.backdrop || item.poster || '';
     const cleanBase = `/api/clean-embed?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(
       tmdbQueryVal
-    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&slug=${encodeURIComponent(
+    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&dur=${expectedDurSec}&slug=${encodeURIComponent(
       item.slug
     )}&title=${encodeURIComponent(cleanTitle)}&backdrop=${encodeURIComponent(cleanBackdrop)}`;
 
@@ -202,9 +203,12 @@ export default function IMoviePlayer({
       imdbId
     )}&tmdb=${encodeURIComponent(
       tmdbQueryVal
-    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&lang=id`;
+    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&dur=${expectedDurSec}&lang=id`;
     const subEmbedQuery = !isIndo
       ? `&sub_url=${encodeURIComponent(absSubIndoUrl)}&sub_label=${encodeURIComponent('Bahasa Indonesia')}`
+      : '';
+    const vidlinkSubQuery = !isIndo
+      ? `&sub_file=${encodeURIComponent(absSubIndoUrl)}&sub_label=${encodeURIComponent('Bahasa Indonesia')}`
       : '';
 
     const useImdbForMulti = multiembedIdMode === 'imdb' && Boolean(imdbId);
@@ -244,8 +248,8 @@ export default function IMoviePlayer({
       : `https://player.autoembed.me/embed/movie/${encodeURIComponent(autoEmbedId)}`;
 
     const vidlinkUrl = isSeries
-      ? `https://vidlink.pro/tv/${encodeURIComponent(tmdbQueryVal || primaryEmbedId)}/${seasonNumber}/${episodeNumber}?autoplay=true&primaryColor=e11d2e`
-      : `https://vidlink.pro/movie/${encodeURIComponent(tmdbQueryVal || primaryEmbedId)}?autoplay=true&primaryColor=e11d2e`;
+      ? `https://vidlink.pro/tv/${encodeURIComponent(tmdbQueryVal || primaryEmbedId)}/${seasonNumber}/${episodeNumber}?autoplay=true&primaryColor=e11d2e${vidlinkSubQuery}`
+      : `https://vidlink.pro/movie/${encodeURIComponent(tmdbQueryVal || primaryEmbedId)}?autoplay=true&primaryColor=e11d2e${vidlinkSubQuery}`;
 
     const list: ServerOption[] = isIndo
       ? [
@@ -346,23 +350,34 @@ export default function IMoviePlayer({
             kind: 'embed',
             url: `${cleanBase}&srv=1`
           },
+          ...(tmdbQueryVal
+            ? [
+                {
+                  id: 'vidlink-pro',
+                  name: 'Server 6 · VidLink HD (Sub Indo Sinkron)',
+                  badge: 'SUB INDO SINKRON',
+                  kind: 'embed' as const,
+                  url: vidlinkUrl
+                }
+              ]
+            : []),
           {
             id: 'smashystream',
-            name: 'Server 6 · SmashyStream (Backup)',
+            name: 'Server 7 · SmashyStream (Backup)',
             badge: 'SUB INDO HUD',
             kind: 'embed',
             url: smashyUrl
           },
           {
             id: 'autoembed',
-            name: 'Server 7 · AutoEmbed (CC Sub Indo)',
+            name: 'Server 8 · AutoEmbed (CC Sub Indo)',
             badge: 'CC SUB INDO',
             kind: 'embed',
             url: autoEmbedUrl
           },
           {
             id: 'vidsrc-sh',
-            name: 'Server 8 · VidSrc Backup (Sub Indo Sinkron)',
+            name: 'Server 9 · VidSrc Backup (Sub Indo Sinkron)',
             badge: 'SUB INDO SINKRON',
             kind: 'embed',
             url: vidsrcBackupUrl
@@ -370,7 +385,7 @@ export default function IMoviePlayer({
         ];
 
     return list;
-  }, [isSeries, imdbId, tmdbQueryVal, primaryEmbedId, resolvedTmdbId, multiembedIdMode, seasonNumber, episodeNumber, item.slug, item.title, item.year, item.backdrop, item.poster, isIndo, externalOrigin]);
+  }, [isSeries, imdbId, tmdbQueryVal, primaryEmbedId, resolvedTmdbId, multiembedIdMode, seasonNumber, episodeNumber, item.slug, item.title, item.year, item.runtime, item.backdrop, item.poster, isIndo, externalOrigin]);
 
   const defaultIndoServer = item.tmdbId && item.tmdbId > 0 ? 'vidlink-pro' : 'nontongo-indo';
   const [activeServerId, setActiveServerId] = useState<string>(isIndo ? defaultIndoServer : 'vidsrc-vip');
@@ -399,26 +414,29 @@ export default function IMoviePlayer({
       );
     }
   }, [item.slug, seasonNumber, episodeNumber]);
-  // Servers whose own player already renders our injected sub_url or native Indonesian audio.
+  // Servers whose own player already renders our injected synced VTT (sub_url / sub_file) or native Indonesian audio.
   const NATIVE_SUB_SERVERS = isIndo
     ? ['vidlink-pro', 'nontongo-indo', 'nontongo-cloud', 'multiembed', '2embed', 'vidsrc-vip', 'autoembed', 'vidsrc-sh']
-    : ['nontongo-indo', 'nontongo-cloud', 'vidsrc-vip'];
+    : ['nontongo-indo', 'nontongo-cloud', 'vidsrc-vip', 'multiembed', 'vidsrc-sh', 'vidlink-pro'];
   const [hudOverride, setHudOverride] = useState(false);
+  const liveClockSyncedRef = useRef(false);
   useEffect(() => {
     setHudOverride(false);
+    liveClockSyncedRef.current = false;
   }, [activeServerId, imdbId, tmdbQueryVal, seasonNumber, episodeNumber]);
   const hudAllowedOnServer = !NATIVE_SUB_SERVERS.includes(activeServerId) || hudOverride;
   const userPickedServer = useRef(false);
   const [customSubtitles, setCustomSubtitles] = useState<Array<{ lang: string; label: string; path: string }>>([]);
   const subtitles = useMemo(() => {
     const t = isSeries ? 'tv' : 'movie';
-    const q = `imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbQueryVal)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}`;
+    const dur = Math.max(0, Math.round((item.runtime || 0) * 60));
+    const q = `imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbQueryVal)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&dur=${dur}`;
     return [
       { lang: 'id', label: 'Bahasa Indonesia (Sub Indo Resmi)', path: `/api/sub-real?${q}&lang=id` },
       { lang: 'en', label: 'English (CC/SDH)', path: `/api/sub-real?${q}&lang=en` },
       ...customSubtitles
     ];
-  }, [imdbId, tmdbQueryVal, isSeries, seasonNumber, episodeNumber, customSubtitles]);
+  }, [imdbId, tmdbQueryVal, isSeries, seasonNumber, episodeNumber, item.runtime, customSubtitles]);
   const [activeSubLang, setActiveSubLang] = useState<string>('id');
   const [subIndoHudEnabled, setSubIndoHudEnabled] = useState<boolean>(true);
   const [introHudNotice, setIntroHudNotice] = useState<boolean>(true);
@@ -465,7 +483,8 @@ export default function IMoviePlayer({
     const controller = new AbortController();
     setSubStatus('loading');
     const t = isSeries ? 'tv' : 'movie';
-    const subUrl = `/api/sub-real?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbQueryVal)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&lang=${activeSubLang}`;
+    const dur = Math.max(0, Math.round((item.runtime || 0) * 60));
+    const subUrl = `/api/sub-real?imdb=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbQueryVal)}&type=${t}&s=${seasonNumber}&e=${episodeNumber}&dur=${dur}&lang=${activeSubLang}`;
 
     const attemptFetch = async () => {
       const delays = [0, 900, 2200];
@@ -528,11 +547,12 @@ export default function IMoviePlayer({
     }
   }, [isPlaying, subStatus, activeServerId]);
 
-  // HUD timer for synchronized subtitle display over embed video frames
+  // Free-run HUD timer only when the active embed does not emit real video currentTime messages.
   useEffect(() => {
     if (!isPlaying || !subIndoHudEnabled || !hudPlaying || activeSubLang === 'off') return;
     if (!hudAllowedOnServer) return;
     const timer = setInterval(() => {
+      if (liveClockSyncedRef.current) return;
       setHudElapsed((prev) => prev + 0.25);
     }, 250);
     return () => clearInterval(timer);
@@ -952,6 +972,12 @@ export default function IMoviePlayer({
           setConfirmedServerId(activeServerIdRef.current);
           confirmedServerIdRef.current = activeServerIdRef.current;
           if (entry.title) setConfirmedTitleLabel(String(entry.title));
+          const watched = entry.progress?.watched;
+          if (typeof watched === 'number' && isFinite(watched) && watched >= 0) {
+            liveClockSyncedRef.current = true;
+            setHudElapsed(watched);
+            setHudPlaying(true);
+          }
           markPlayerReady();
         }
         return;
@@ -981,13 +1007,20 @@ export default function IMoviePlayer({
       if (d.type === 'PLAYER_EVENT' && d.data) {
         setConfirmedServerId(activeServerIdRef.current);
         confirmedServerIdRef.current = activeServerIdRef.current;
-        const evName = d.data.event;
-        if (typeof d.data.currentTime === 'number' && isFinite(d.data.currentTime)) {
-          setHudElapsed(d.data.currentTime);
+        const evName = String(d.data.event || d.data.player_status || '').toLowerCase();
+        const reportedTime =
+          typeof d.data.currentTime === 'number' && isFinite(d.data.currentTime)
+            ? d.data.currentTime
+            : typeof d.data.player_progress === 'number' && isFinite(d.data.player_progress)
+            ? d.data.player_progress
+            : null;
+        if (reportedTime !== null && reportedTime >= 0) {
+          liveClockSyncedRef.current = true;
+          setHudElapsed(reportedTime);
         }
-        if (evName === 'play' || evName === 'timeupdate') {
+        if (evName === 'play' || evName === 'playing' || evName === 'timeupdate') {
           setHudPlaying(true);
-        } else if (evName === 'pause' || evName === 'ended') {
+        } else if (evName === 'pause' || evName === 'paused' || evName === 'ended' || evName === 'waiting') {
           setHudPlaying(false);
         }
         return;
