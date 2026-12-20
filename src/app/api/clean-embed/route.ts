@@ -32,7 +32,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const primaryId = imdb || tmdbId || rawImdb || 'tt15239678';
+    const primaryId = imdb || tmdbId;
+    if (!primaryId) {
+      return new NextResponse(
+        '<!doctype html><html><body style="margin:0;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif"><p>Judul ini belum memiliki sumber video aktif.</p></body></html>',
+        { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+      );
+    }
 
     const playerData = imdb
       ? await fetchUpstreamPlayerData(imdb, type, season, episode, fallbackTitle, fallbackBackdrop)
@@ -81,18 +87,18 @@ export async function GET(request: NextRequest) {
             : `https://www.2embed.cc/embed/${encodeURIComponent(imdb)}`
         );
       }
-      if (tmdbId) {
+      if (imdb && tmdbId) {
+        // Skip SmashyStream on Indonesian titles when it returns 404 placeholder
         chain.push(
           type === 'tv'
-            ? `https://player.autoembed.cc/embed/tv/${encodeURIComponent(tmdbId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}`
-            : `https://player.autoembed.cc/embed/movie/${encodeURIComponent(tmdbId)}`
+            ? `https://vidlink.pro/tv/${encodeURIComponent(tmdbId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}?autoplay=true&primaryColor=e11d2e`
+            : `https://vidlink.pro/movie/${encodeURIComponent(tmdbId)}?autoplay=true&primaryColor=e11d2e`
         );
-      }
-      if (imdb) {
+      } else if (tmdbId) {
         chain.push(
           type === 'tv'
-            ? `https://smashystream.xyz/playere.php?imdb=${encodeURIComponent(imdb)}&season=${encodeURIComponent(season)}&episode=${encodeURIComponent(episode)}`
-            : `https://smashystream.xyz/playere.php?imdb=${encodeURIComponent(imdb)}`
+            ? `https://vidlink.pro/tv/${encodeURIComponent(tmdbId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}?autoplay=true&primaryColor=e11d2e`
+            : `https://vidlink.pro/movie/${encodeURIComponent(tmdbId)}?autoplay=true&primaryColor=e11d2e`
         );
       }
       return [...new Set(chain)];

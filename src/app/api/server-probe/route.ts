@@ -12,6 +12,7 @@ export interface ServerProbeEntry {
   score: number;
   detail: string;
   preferredIdMode?: 'imdb' | 'tmdb';
+  verifiedTitle?: string;
 }
 
 export interface ServerProbeResponse {
@@ -30,6 +31,120 @@ function latencyBonus(ms: number): number {
   if (ms <= 1100) return 9;
   if (ms <= 2200) return 4;
   return 0;
+}
+
+function decodeHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .trim();
+}
+
+// Rejects cross-ID collisions where an upstream embed returns a movie from a different era.
+function isYearCompatible(rawEmbedTitle: string, expectedYear: number): boolean {
+  if (!expectedYear || expectedYear < 1920) return true;
+  const m = /\b(19\d{2}|20\d{2})\b/.exec(rawEmbedTitle);
+  if (!m) return true;
+  const foundYear = Number(m[1]);
+  return Math.abs(foundYear - expectedYear) <= 2;
+}
+
+async function readUpToBytes(
+  res: Response,
+  maxBytes: number,
+  maxTextChars = 48000
+): Promise<{ totalBytes: number; headText: string }> {
+  if (!res.body) {
+    const txt = await res.text();
+    return { totalBytes: txt.length, headText: txt.slice(0, maxTextChars) };
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let headText = '';
+  try {
+    while (totalBytes < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      totalBytes += value.byteLength;
+      if (headText.length < maxTextChars) {
+        headText += decoder.decode(value, { stream: true });
+      }
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  return { totalBytes, headText };
+}
+
+async function probeVidLink(
+  tmdb: string,
+  type: 'movie' | 'tv',
+  season: string,
+  episode: string,
+  isIndo: boolean
+): Promise<ServerProbeEntry> {
+  if (!tmdb) {
+    return {
+      id: 'vidlink-pro',
+      status: 'unavailable',
+      latencyMs: 0,
+      score: -500,
+      detail: 'TMDB ID tidak tersedia'
+    };
+  }
+  const t0 = Date.now();
+  try {
+    const url =
+      type === 'tv'
+        ? `https://vidlink.pro/tv/${encodeURIComponent(tmdb)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}`
+        : `https://vidlink.pro/movie/${encodeURIComponent(tmdb)}`;
+    const r = await fetch(url, {
+      headers: { 'User-Agent': BROWSER_UA, Referer: 'https://imovie.web.id/' },
+      signal: AbortSignal.timeout(2800),
+      cache: 'no-store'
+    });
+    const ms = Date.now() - t0;
+    if (r.status === 404 || r.status >= 500) {
+      r.body?.cancel().catch(() => {});
+      return {
+        id: 'vidlink-pro',
+        status: 'unavailable',
+        latencyMs: ms,
+        score: -500,
+        detail: 'Judul belum tersedia di VidLink'
+      };
+    }
+    const { totalBytes } = await readUpToBytes(r, 24000, 12000);
+    if (totalBytes < 10000) {
+      return {
+        id: 'vidlink-pro',
+        status: 'unavailable',
+        latencyMs: ms,
+        score: -500,
+        detail: 'Halaman stream kosong'
+      };
+    }
+    const baseScore = isIndo ? 156 : 124;
+    return {
+      id: 'vidlink-pro',
+      status: 'reachable',
+      latencyMs: ms,
+      score: baseScore + latencyBonus(ms),
+      detail: isIndo ? 'Server Film Indo HD siap (verifikasi judul otomatis)' : 'Stream HD siap'
+    };
+  } catch {
+    return {
+      id: 'vidlink-pro',
+      status: 'offline',
+      latencyMs: Date.now() - t0,
+      score: -900,
+      detail: 'Tidak merespons'
+    };
+  }
 }
 
 async function probeVidSrcVip(
@@ -74,14 +189,13 @@ async function probeVidSrcVip(
         detail: `HTTP ${r.status}`
       };
     }
-    // Note: 200 or 403 datacenter WAF means the gateway is live for end-user browsers, where PLAYER_TITLE / MEDIA_NOT_FOUND confirms the title.
-    const baseScore = isIndo ? 118 : 148;
+    const baseScore = isIndo ? 124 : 148;
     return {
       id: 'vidsrc-vip',
       status: 'reachable',
       latencyMs: ms,
       score: baseScore + latencyBonus(ms),
-      detail: 'Server utama siap + Sub Indo sinkron'
+      detail: isIndo ? 'Siap + deteksi otomatis judul asli' : 'Server utama siap + Sub Indo sinkron'
     };
   } catch {
     return {
@@ -92,30 +206,6 @@ async function probeVidSrcVip(
       detail: 'Tidak merespons'
     };
   }
-}
-
-async function readUpToBytes(res: Response, maxBytes: number): Promise<{ totalBytes: number; headText: string }> {
-  if (!res.body) {
-    const txt = await res.text();
-    return { totalBytes: txt.length, headText: txt.slice(0, 24000) };
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let totalBytes = 0;
-  let headText = '';
-  try {
-    while (totalBytes < maxBytes) {
-      const { done, value } = await reader.read();
-      if (done || !value) break;
-      totalBytes += value.byteLength;
-      if (headText.length < 24000) {
-        headText += decoder.decode(value, { stream: true });
-      }
-    }
-  } finally {
-    reader.cancel().catch(() => {});
-  }
-  return { totalBytes, headText };
 }
 
 async function probeSingleMultiEmbed(
@@ -131,7 +221,7 @@ async function probeSingleMultiEmbed(
         Accept: 'text/html,*/*'
       },
       redirect: 'follow',
-      signal: AbortSignal.timeout(4200),
+      signal: AbortSignal.timeout(4000),
       cache: 'no-store'
     });
     const ms = Date.now() - t0;
@@ -139,11 +229,11 @@ async function probeSingleMultiEmbed(
       r.body?.cancel().catch(() => {});
       return { ok: false, hasSources: false, ms, mode };
     }
-    const { totalBytes, headText } = await readUpToBytes(r, 65000);
+    const { totalBytes, headText } = await readUpToBytes(r, 65000, 32000);
     const noSourceText = /there are no sources|no sources for this video|video not found/i.test(
       headText
     );
-    // Real MultiEmbed streams load a >60 KB player bundle; missing titles return a ~19 KB notice page.
+    // MultiEmbed's TMDB endpoint returns a ~19 KB notice page when a movie has no sources, and a >60 KB bundle with welcome-play-form when sources exist.
     const hasSources = totalBytes >= 60000 && !noSourceText;
     return { ok: true, hasSources, ms, mode };
   } catch {
@@ -159,16 +249,6 @@ async function probeMultiEmbed(
   episode: string,
   isIndo: boolean
 ): Promise<ServerProbeEntry> {
-  const preferredMode: 'imdb' | 'tmdb' = imdb ? 'imdb' : 'tmdb';
-  const targetUrl =
-    preferredMode === 'imdb'
-      ? type === 'tv'
-        ? `https://multiembed.mov/?video_id=${encodeURIComponent(imdb)}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
-        : `https://multiembed.mov/?video_id=${encodeURIComponent(imdb)}`
-      : type === 'tv'
-        ? `https://multiembed.mov/?video_id=${encodeURIComponent(tmdb)}&tmdb=1&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
-        : `https://multiembed.mov/?video_id=${encodeURIComponent(tmdb)}&tmdb=1`;
-
   if (!imdb && !tmdb) {
     return {
       id: 'multiembed',
@@ -179,43 +259,50 @@ async function probeMultiEmbed(
     };
   }
 
-  const single = await probeSingleMultiEmbed(targetUrl, preferredMode);
-  const working = single.hasSources ? [single] : [];
-  const results = [single];
+  // Probe via TMDB mode first when tmdb exists because MultiEmbed validates TMDB IDs against its real source index (whereas IMDb mode returns a 677 KB shell even for missing IDs).
+  const probeMode: 'imdb' | 'tmdb' = tmdb ? 'tmdb' : 'imdb';
+  const probeUrl =
+    probeMode === 'tmdb'
+      ? type === 'tv'
+        ? `https://multiembed.mov/?video_id=${encodeURIComponent(tmdb)}&tmdb=1&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
+        : `https://multiembed.mov/?video_id=${encodeURIComponent(tmdb)}&tmdb=1`
+      : type === 'tv'
+        ? `https://multiembed.mov/?video_id=${encodeURIComponent(imdb)}&s=${encodeURIComponent(season)}&e=${encodeURIComponent(episode)}`
+        : `https://multiembed.mov/?video_id=${encodeURIComponent(imdb)}`;
 
-  if (working.length > 0) {
-    const best = working[0];
-    const baseScore = isIndo ? 150 : 132;
+  const res = await probeSingleMultiEmbed(probeUrl, probeMode);
+
+  if (res.hasSources) {
+    // When verified available via TMDB index, prefer IMDb playback URL if a real IMDb ID also exists, otherwise TMDB mode.
+    const playbackMode: 'imdb' | 'tmdb' = imdb ? 'imdb' : 'tmdb';
+    const baseScore = isIndo ? 146 : 132;
     return {
       id: 'multiembed',
       status: 'verified',
-      latencyMs: best.ms,
-      score: baseScore + latencyBonus(best.ms),
-      detail: `Film terverifikasi tersedia (${best.mode.toUpperCase()})`,
-      preferredIdMode: best.mode
+      latencyMs: res.ms,
+      score: baseScore + latencyBonus(res.ms),
+      detail: `Film asli terverifikasi tersedia (${playbackMode.toUpperCase()})`,
+      preferredIdMode: playbackMode
     };
   }
 
-  const anyResponded = results.find((x) => x.ok);
-  if (anyResponded) {
+  if (res.ok && !res.hasSources) {
     return {
       id: 'multiembed',
       status: 'unavailable',
-      latencyMs: anyResponded.ms,
+      latencyMs: res.ms,
       score: -500,
       detail: 'Judul belum tersedia di MultiEmbed',
-      preferredIdMode: anyResponded.mode
+      preferredIdMode: imdb ? 'imdb' : 'tmdb'
     };
   }
 
-  // MultiEmbed throttles datacenter IPs while serving full streams to end-user browsers; prefer IMDb ID when available.
-  const fastest = results.sort((a, b) => a.ms - b.ms)[0];
   return {
     id: 'multiembed',
     status: 'reachable',
-    latencyMs: fastest.ms,
-    score: isIndo ? 142 : 122,
-    detail: 'Siap diputar + Sub Indo disuntik',
+    latencyMs: res.ms,
+    score: isIndo ? 115 : 120,
+    detail: 'Cadangan MultiEmbed siap',
     preferredIdMode: imdb ? 'imdb' : 'tmdb'
   };
 }
@@ -226,7 +313,8 @@ async function probeTwoEmbed(
   type: 'movie' | 'tv',
   season: string,
   episode: string,
-  isIndo: boolean
+  isIndo: boolean,
+  expectedYear: number
 ): Promise<ServerProbeEntry> {
   const targetId = imdb || primaryId;
   if (!targetId) {
@@ -248,7 +336,8 @@ async function probeTwoEmbed(
       return { id: '2embed', status: 'offline', latencyMs: ms, score: -800, detail: `HTTP ${r.status}` };
     }
     const html = await r.text();
-    const title = html.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() || '';
+    const rawTitle = html.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() || '';
+    const title = decodeHtmlEntities(rawTitle);
     const mirrors = html.match(/go\('([^']+)'\)/gi) || [];
     const hasDedicatedSwish = /streamsrcs\.2embed\.cc\/swish\?id=/i.test(html);
 
@@ -262,13 +351,36 @@ async function probeTwoEmbed(
       };
     }
 
-    const baseScore = (isIndo ? 126 : 110) + (hasDedicatedSwish ? 6 : 0) + Math.min(6, mirrors.length * 2);
+    if (!isYearCompatible(title, expectedYear)) {
+      return {
+        id: '2embed',
+        status: 'unavailable',
+        latencyMs: ms,
+        score: -600,
+        detail: `ID bentrok dengan judul lain (${title.slice(0, 32)})`
+      };
+    }
+
+    // Dedicated Swish HLS stream plays immediately; non-Swish default mirror (vidsrc.buzz) frequently returns 403 on Indonesian titles.
+    if (hasDedicatedSwish) {
+      const baseScore = isIndo ? 168 : 120;
+      return {
+        id: '2embed',
+        status: 'verified',
+        latencyMs: ms,
+        score: baseScore + latencyBonus(ms),
+        detail: `Film asli terverifikasi (${title.slice(0, 34)})`,
+        verifiedTitle: title
+      };
+    }
+
     return {
       id: '2embed',
-      status: 'verified',
+      status: 'reachable',
       latencyMs: ms,
-      score: baseScore + latencyBonus(ms),
-      detail: `${mirrors.length} mirror aktif${hasDedicatedSwish ? ' + Fast Stream' : ''}`
+      score: (isIndo ? 64 : 102) + latencyBonus(ms),
+      detail: `${mirrors.length} mirror cadangan (${title.slice(0, 28)})`,
+      verifiedTitle: title
     };
   } catch {
     return {
@@ -295,15 +407,15 @@ async function probeNontonGo(
         id: 'nontongo-indo',
         status: 'reachable',
         latencyMs: 0,
-        score: 78,
-        detail: 'Mode rantai cadangan'
+        score: 76,
+        detail: 'Mode rantai cadangan TMDB'
       },
       cloudEntry: {
         id: 'nontongo-cloud',
         status: 'reachable',
         latencyMs: 0,
-        score: 74,
-        detail: 'Mode rantai cadangan'
+        score: 72,
+        detail: 'Mode rantai cadangan TMDB'
       }
     };
   }
@@ -319,7 +431,7 @@ async function probeNontonGo(
         Referer: 'https://nontongo.win/',
         Origin: 'https://nontongo.win'
       },
-      signal: AbortSignal.timeout(2700),
+      signal: AbortSignal.timeout(3000),
       cache: 'no-store'
     });
     const ms = Date.now() - t0;
@@ -327,32 +439,70 @@ async function probeNontonGo(
       r.body?.cancel().catch(() => {});
       return {
         indoEntry: { id: 'nontongo-indo', status: 'reachable', latencyMs: ms, score: 75, detail: 'Rantai cadangan aktif' },
-        cloudEntry: { id: 'nontongo-cloud', status: 'reachable', latencyMs: ms, score: 72, detail: 'Rantai cadangan aktif' }
+        cloudEntry: { id: 'nontongo-cloud', status: 'reachable', latencyMs: ms, score: 71, detail: 'Rantai cadangan aktif' }
       };
     }
-    const { totalBytes, headText } = await readUpToBytes(r, 32000);
-    const title = headText.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() || '';
-    if (/failed fetching data/i.test(title) || totalBytes < 4000) {
+
+    // Stream buttons sit around ~165 KB in NontonGo's player HTML, so read up to 200 KB to detect genuine direct HLS streams.
+    const { totalBytes, headText } = await readUpToBytes(r, 200000, 200000);
+    const pageTitle = headText.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() || '';
+    if (/failed fetching data/i.test(pageTitle) || totalBytes < 4000) {
       return {
         indoEntry: { id: 'nontongo-indo', status: 'unavailable', latencyMs: ms, score: -300, detail: 'Data judul tidak ditemukan' },
         cloudEntry: { id: 'nontongo-cloud', status: 'unavailable', latencyMs: ms, score: -300, detail: 'Data judul tidak ditemukan' }
       };
     }
-    const base = (isIndo ? 108 : 104) + latencyBonus(ms);
+
+    const overlayTitle = decodeHtmlEntities(
+      headText.match(/<div id="tmdb-title-overlay">([\s\S]*?)<\/div>/i)?.[1]?.replace(/<[^>]+>/g, '') || ''
+    );
+    const realStreamBtns = [...headText.matchAll(/<button[^>]+data-url="([^"]+)"/gi)]
+      .map((m) => m[1])
+      .filter(
+        (u) =>
+          (u.startsWith('https://') || u.startsWith('http://')) &&
+          !u.includes('player-backup') &&
+          !u.includes('.php') &&
+          !u.includes('svsoapp.nontongo.win/bl/')
+      );
+
+    if (realStreamBtns.length > 0) {
+      const verifiedScore = (isIndo ? 178 : 138) + latencyBonus(ms);
+      return {
+        indoEntry: {
+          id: 'nontongo-indo',
+          status: 'verified',
+          latencyMs: ms,
+          score: verifiedScore,
+          detail: `${realStreamBtns.length} stream HLS film asli siap (Bebas Iklan)`,
+          verifiedTitle: overlayTitle || undefined
+        },
+        cloudEntry: {
+          id: 'nontongo-cloud',
+          status: 'verified',
+          latencyMs: ms,
+          score: verifiedScore - 18,
+          detail: `Cloud HLS film asli siap (${realStreamBtns.length} sumber)`,
+          verifiedTitle: overlayTitle || undefined
+        }
+      };
+    }
+
+    const fallbackScore = (isIndo ? 84 : 98) + latencyBonus(ms);
     return {
       indoEntry: {
         id: 'nontongo-indo',
         status: 'reachable',
         latencyMs: ms,
-        score: base,
-        detail: 'Judul terdaftar + rantai cadangan'
+        score: fallbackScore,
+        detail: 'Mode rantai cadangan Cinema HD'
       },
       cloudEntry: {
         id: 'nontongo-cloud',
         status: 'reachable',
         latencyMs: ms,
-        score: base - 4,
-        detail: 'Cloud mirror siap'
+        score: fallbackScore - 4,
+        detail: 'Cloud mirror cadangan'
       }
     };
   } catch {
@@ -360,6 +510,60 @@ async function probeNontonGo(
     return {
       indoEntry: { id: 'nontongo-indo', status: 'reachable', latencyMs: ms, score: 74, detail: 'Rantai cadangan lokal' },
       cloudEntry: { id: 'nontongo-cloud', status: 'reachable', latencyMs: ms, score: 70, detail: 'Rantai cadangan lokal' }
+    };
+  }
+}
+
+async function probeAutoEmbed(
+  tmdb: string,
+  imdb: string,
+  type: 'movie' | 'tv',
+  season: string,
+  episode: string,
+  isIndo: boolean
+): Promise<ServerProbeEntry> {
+  const t0 = Date.now();
+  if (!tmdb && !imdb) {
+    return { id: 'autoembed', status: 'unavailable', latencyMs: 0, score: -500, detail: 'ID kosong' };
+  }
+  try {
+    const checkUrl = tmdb
+      ? type === 'tv'
+        ? `https://autoembed.co/tv/tmdb/${encodeURIComponent(tmdb)}-${encodeURIComponent(season)}-${encodeURIComponent(episode)}`
+        : `https://autoembed.co/movie/tmdb/${encodeURIComponent(tmdb)}`
+      : type === 'tv'
+        ? `https://autoembed.co/tv/imdb/${encodeURIComponent(imdb)}-${encodeURIComponent(season)}-${encodeURIComponent(episode)}`
+        : `https://autoembed.co/movie/imdb/${encodeURIComponent(imdb)}`;
+    const r = await fetch(checkUrl, {
+      headers: { 'User-Agent': BROWSER_UA, Referer: 'https://imovie.web.id/' },
+      signal: AbortSignal.timeout(2400),
+      cache: 'no-store'
+    });
+    const ms = Date.now() - t0;
+    r.body?.cancel().catch(() => {});
+    if (!r.ok) {
+      return {
+        id: 'autoembed',
+        status: 'unavailable',
+        latencyMs: ms,
+        score: -500,
+        detail: 'Judul belum tersedia di AutoEmbed'
+      };
+    }
+    return {
+      id: 'autoembed',
+      status: 'reachable',
+      latencyMs: ms,
+      score: (isIndo ? 104 : 86) + latencyBonus(ms),
+      detail: 'Judul terdaftar di AutoEmbed'
+    };
+  } catch {
+    return {
+      id: 'autoembed',
+      status: 'offline',
+      latencyMs: Date.now() - t0,
+      score: -900,
+      detail: 'AutoEmbed sedang offline'
     };
   }
 }
@@ -397,57 +601,51 @@ async function probeVidSrcBackup(
       status: 'reachable',
       latencyMs: ms,
       score: 96 + latencyBonus(ms),
-      detail: 'Mirror VidSrc aktif + Sub Indo'
+      detail: 'Mirror VidSrc aktif'
     };
   } catch {
     return { id: 'vidsrc-sh', status: 'offline', latencyMs: Date.now() - t0, score: -900, detail: 'Tidak merespons' };
   }
 }
 
-async function probeSimpleEmbed(
-  id: string,
-  url: string,
-  baseScore: number
-): Promise<ServerProbeEntry> {
+// SmashyStream serves HTTP 200 with a fake Kapwing.mp4 placeholder video when a title is 404; inspect body text to reject fake streams.
+async function probeSmashyStream(url: string): Promise<ServerProbeEntry> {
   const t0 = Date.now();
   try {
     const r = await fetch(url, {
-      method: 'HEAD',
       headers: { 'User-Agent': BROWSER_UA, Referer: 'https://imovie.web.id/' },
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(2400),
       cache: 'no-store'
     });
     const ms = Date.now() - t0;
-    r.body?.cancel().catch(() => {});
     if (!r.ok) {
+      r.body?.cancel().catch(() => {});
+      return { id: 'smashystream', status: 'unavailable', latencyMs: ms, score: -700, detail: `HTTP ${r.status}` };
+    }
+    const { headText } = await readUpToBytes(r, 16000, 16000);
+    if (/there is nothing here|kapwing\.mp4|404/i.test(headText)) {
       return {
-        id,
-        status: r.status === 404 ? 'unavailable' : 'offline',
+        id: 'smashystream',
+        status: 'unavailable',
         latencyMs: ms,
         score: -700,
-        detail: `HTTP ${r.status}`
+        detail: 'Judul tidak tersedia (placeholder ditolak)'
       };
     }
     return {
-      id,
+      id: 'smashystream',
       status: 'reachable',
       latencyMs: ms,
-      score: baseScore + latencyBonus(ms),
-      detail: 'Server online'
+      score: 66 + latencyBonus(ms),
+      detail: 'Server cadangan siap'
     };
   } catch {
-    return {
-      id,
-      status: 'offline',
-      latencyMs: Date.now() - t0,
-      score: -1000,
-      detail: 'Server sedang offline'
-    };
+    return { id: 'smashystream', status: 'offline', latencyMs: Date.now() - t0, score: -1000, detail: 'Offline' };
   }
 }
 
 const memCache = new Map<string, { payload: ServerProbeResponse; at: number }>();
-const MAX_MEM_CACHE = 50;
+const MAX_MEM_CACHE = 60;
 const inflightProbes = new Map<string, Promise<ServerProbeResponse>>();
 
 function getEdgeCache(): Cache | null {
@@ -470,18 +668,19 @@ export async function GET(request: NextRequest) {
   const season = (sp.get('s') || '1').trim() || '1';
   const episode = (sp.get('e') || '1').trim() || '1';
   const isIndo = sp.get('indo') === '1';
+  const expectedYear = Number(sp.get('year') || '0') || 0;
   const forceFresh = sp.get('fresh') === '1';
 
-  const primaryId = imdb || tmdb || rawImdb;
+  const primaryId = imdb || tmdb;
   if (!primaryId) {
     return NextResponse.json({ error: 'Missing media identifier' }, { status: 400 });
   }
 
-  const cacheKey = `${imdb || 'noimdb'}_${tmdb || 'notmdb'}|${type}|${season}|${episode}|${isIndo ? 'indo' : 'intl'}`;
+  const cacheKey = `v3|${imdb || 'noimdb'}_${tmdb || 'notmdb'}|${type}|${season}|${episode}|${isIndo ? 'indo' : 'intl'}|${expectedYear}`;
   const edgeCache = getEdgeCache();
   const edgeReq = edgeCache
     ? new Request(
-        `https://imovie-edge-cache.local/server-probe-v2?k=${encodeURIComponent(cacheKey)}`,
+        `https://imovie-edge-cache.local/server-probe-v3?k=${encodeURIComponent(cacheKey)}`,
         { method: 'GET' }
       )
     : null;
@@ -509,31 +708,40 @@ export async function GET(request: NextRequest) {
   let job = inflightProbes.get(cacheKey);
   if (!job) {
     job = (async (): Promise<ServerProbeResponse> => {
+      // Batch 1: 6 concurrent probes (fits Cloudflare Workers' 6-connection pool without queueing)
+      const [vidlink, nontongo, twoEmbed, multiembed, vidsrcVip, autoembed] = await Promise.all([
+        probeVidLink(tmdb, type, season, episode, isIndo),
+        probeNontonGo(imdb, type, season, episode, isIndo),
+        probeTwoEmbed(imdb, primaryId, type, season, episode, isIndo, expectedYear),
+        probeMultiEmbed(imdb, tmdb, type, season, episode, isIndo),
+        probeVidSrcVip(primaryId, type, season, episode, isIndo),
+        probeAutoEmbed(tmdb, imdb, type, season, episode, isIndo)
+      ]);
+
+      // Batch 2: quick backup checks
       const smashyUrl =
         type === 'tv'
           ? `https://smashystream.xyz/playere.php?${imdb ? `imdb=${encodeURIComponent(imdb)}` : `tmdb=${encodeURIComponent(primaryId)}`}&season=${encodeURIComponent(season)}&episode=${encodeURIComponent(episode)}`
           : `https://smashystream.xyz/playere.php?${imdb ? `imdb=${encodeURIComponent(imdb)}` : `tmdb=${encodeURIComponent(primaryId)}`}`;
-      const autoEmbedUrl =
-        type === 'tv'
-          ? `https://player.autoembed.cc/embed/tv/${encodeURIComponent(primaryId)}/${encodeURIComponent(season)}/${encodeURIComponent(episode)}`
-          : `https://player.autoembed.cc/embed/movie/${encodeURIComponent(primaryId)}`;
 
-      const [vidsrcVip, multiembed, twoEmbed, nontongo, vidsrcBackup, smashy, autoembed] =
-        await Promise.all([
-          probeVidSrcVip(primaryId, type, season, episode, isIndo),
-          probeMultiEmbed(imdb, tmdb, type, season, episode, isIndo),
-          probeTwoEmbed(imdb, primaryId, type, season, episode, isIndo),
-          probeNontonGo(imdb, type, season, episode, isIndo),
-          probeVidSrcBackup(imdb, primaryId, type, season, episode),
-          probeSimpleEmbed('smashystream', smashyUrl, 66),
-          probeSimpleEmbed('autoembed', autoEmbedUrl, 68)
-        ]);
+      const [vidsrcBackup, smashy] = await Promise.all([
+        probeVidSrcBackup(imdb, primaryId, type, season, episode),
+        isIndo
+          ? Promise.resolve<ServerProbeEntry>({
+              id: 'smashystream',
+              status: 'unavailable',
+              latencyMs: 0,
+              score: -800,
+              detail: 'Dinonaktifkan untuk mencegah video placeholder'
+            })
+          : probeSmashyStream(smashyUrl)
+      ]);
 
-      // If all upstream embeds reported unavailable (e.g. non-existent title), mark clean-embed wrappers unavailable too.
       const anyUpstreamWorking =
-        multiembed.status === 'verified' ||
+        nontongo.indoEntry.status === 'verified' ||
         twoEmbed.status === 'verified' ||
-        nontongo.indoEntry.status === 'verified';
+        multiembed.status === 'verified' ||
+        vidlink.status === 'reachable';
       if (
         !anyUpstreamWorking &&
         multiembed.status === 'unavailable' &&
@@ -545,14 +753,15 @@ export async function GET(request: NextRequest) {
       }
 
       const entries: ServerProbeEntry[] = [
+        vidlink,
         vidsrcVip,
         multiembed,
         twoEmbed,
         nontongo.indoEntry,
         nontongo.cloudEntry,
-        smashy,
         autoembed,
-        vidsrcBackup
+        vidsrcBackup,
+        ...(!isIndo ? [smashy] : [])
       ];
 
       const servers: Record<string, ServerProbeEntry> = {};
@@ -565,9 +774,9 @@ export async function GET(request: NextRequest) {
         .map((x) => x.id);
 
       const recommendedServerId =
-        rankedServerIds[0] || (isIndo ? 'multiembed' : 'vidsrc-vip');
+        rankedServerIds[0] || (isIndo ? 'vidlink-pro' : 'vidsrc-vip');
       const multiembedIdMode: 'imdb' | 'tmdb' =
-        multiembed.preferredIdMode || (tmdb ? 'tmdb' : 'imdb');
+        multiembed.preferredIdMode || (imdb ? 'imdb' : 'tmdb');
 
       const payload: ServerProbeResponse = {
         recommendedServerId,

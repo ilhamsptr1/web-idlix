@@ -23,7 +23,10 @@ export interface ExtractedTrack {
 }
 
 export async function GET(request: NextRequest) {
-  const imdb = request.nextUrl.searchParams.get('imdb') || 'tt15239678';
+  const imdb = (request.nextUrl.searchParams.get('imdb') || '').trim();
+  if (!/^tt\d{6,10}$/.test(imdb)) {
+    return NextResponse.json({ ok: false, error: 'Missing valid IMDb ID', streams: [], tracks: [] }, { status: 400 });
+  }
   const type = request.nextUrl.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
   const season = request.nextUrl.searchParams.get('s') || '1';
   const episode = request.nextUrl.searchParams.get('e') || '1';

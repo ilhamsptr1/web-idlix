@@ -104,7 +104,7 @@ export default function IMoviePlayer({
   const [resolvedTmdbId, setResolvedTmdbId] = useState<number>(item.tmdbId || 0);
   const [externalOrigin, setExternalOrigin] = useState<string>('https://imovie.web.id');
   const tmdbQueryVal = resolvedTmdbId > 0 ? String(resolvedTmdbId) : '';
-  const primaryEmbedId = imdbId || tmdbQueryVal || rawImdb || (isSeries ? 'tt1196946' : 'tt15239678');
+  const primaryEmbedId = imdbId || tmdbQueryVal;
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.origin.startsWith('https://')) {
@@ -112,26 +112,48 @@ export default function IMoviePlayer({
     }
   }, []);
 
-  // Resolve exact numeric TMDB ID from Cinemeta only when missing on the catalog item.
+  // Resolve exact numeric TMDB ID from Cinemeta (by IMDb) or TMDB search (by title + year) when missing, never falling back to a hard-coded demo movie.
   useEffect(() => {
     setResolvedTmdbId(item.tmdbId || 0);
     if (item.tmdbId && item.tmdbId > 0) return;
-    if (!imdbId) return;
     let cancelled = false;
     const typePath = isSeries ? 'series' : 'movie';
-    fetch(`https://v3-cinemeta.strem.io/meta/${typePath}/${imdbId}.json`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: any) => {
-        const realId = Number(data?.meta?.moviedb_id);
-        if (!cancelled && realId && realId > 0) {
-          setResolvedTmdbId(realId);
-        }
-      })
-      .catch(() => {});
+    const resolveId = async () => {
+      if (imdbId) {
+        try {
+          const r = await fetch(`https://v3-cinemeta.strem.io/meta/${typePath}/${imdbId}.json`);
+          if (r.ok) {
+            const data: any = await r.json();
+            const realId = Number(data?.meta?.moviedb_id);
+            if (!cancelled && realId > 0) {
+              setResolvedTmdbId(realId);
+              return;
+            }
+          }
+        } catch {}
+      }
+      if (item.title) {
+        try {
+          const tmdbType = isSeries ? 'tv' : 'movie';
+          const yrParam = item.year ? `&year=${encodeURIComponent(String(item.year))}` : '';
+          const r2 = await fetch(
+            `https://api.themoviedb.org/3/search/${tmdbType}?api_key=8265bd1679663a7ea12ac168da84d2e8&query=${encodeURIComponent(item.title)}${yrParam}`
+          );
+          if (r2.ok) {
+            const d2: any = await r2.json();
+            const hit = d2?.results?.[0];
+            if (!cancelled && hit?.id) {
+              setResolvedTmdbId(Number(hit.id));
+            }
+          }
+        } catch {}
+      }
+    };
+    resolveId();
     return () => {
       cancelled = true;
     };
-  }, [imdbId, isSeries, item.tmdbId]);
+  }, [imdbId, isSeries, item.tmdbId, item.title, item.year]);
 
   const inWatchlist = watchlist.includes(item.slug);
   const inFavourites = favourites.includes(item.slug);
@@ -216,57 +238,66 @@ export default function IMoviePlayer({
       ? `https://smashystream.xyz/playere.php?${imdbId ? `imdb=${encodeURIComponent(imdbId)}` : `tmdb=${encodeURIComponent(primaryEmbedId)}`}&season=${seasonNumber}&episode=${episodeNumber}`
       : `https://smashystream.xyz/playere.php?${imdbId ? `imdb=${encodeURIComponent(imdbId)}` : `tmdb=${encodeURIComponent(primaryEmbedId)}`}`;
 
+    const autoEmbedId = tmdbQueryVal || primaryEmbedId;
     const autoEmbedUrl = isSeries
-      ? `https://player.autoembed.cc/embed/tv/${encodeURIComponent(primaryEmbedId)}/${seasonNumber}/${episodeNumber}`
-      : `https://player.autoembed.cc/embed/movie/${encodeURIComponent(primaryEmbedId)}`;
+      ? `https://player.autoembed.me/embed/tv/${encodeURIComponent(autoEmbedId)}/${seasonNumber}/${episodeNumber}`
+      : `https://player.autoembed.me/embed/movie/${encodeURIComponent(autoEmbedId)}`;
+
+    const vidlinkUrl = isSeries
+      ? `https://vidlink.pro/tv/${encodeURIComponent(tmdbQueryVal || primaryEmbedId)}/${seasonNumber}/${episodeNumber}?autoplay=true&primaryColor=e11d2e`
+      : `https://vidlink.pro/movie/${encodeURIComponent(tmdbQueryVal || primaryEmbedId)}?autoplay=true&primaryColor=e11d2e`;
 
     const list: ServerOption[] = isIndo
       ? [
-          {
-            id: 'multiembed',
-            name: 'Server 1 · MultiEmbed HD (Film Indo)',
-            badge: 'FILM INDO HD',
-            kind: 'embed',
-            url: multiEmbedUrl
-          },
+          ...(tmdbQueryVal
+            ? [
+                {
+                  id: 'vidlink-pro',
+                  name: 'Server 1 · VidLink HD (Film Indo Asli)',
+                  badge: 'FILM ASLI HD',
+                  kind: 'embed' as const,
+                  url: vidlinkUrl
+                }
+              ]
+            : []),
           {
             id: 'nontongo-indo',
-            name: 'Server 2 · Cinema HD (Clean)',
+            name: 'Server 2 · Cinema HD (Clean HLS)',
             badge: 'CINEMA HD',
             kind: 'embed',
             url: `${cleanBase}&srv=0`
           },
           {
+            id: 'multiembed',
+            name: 'Server 3 · MultiEmbed HD (Film Indo)',
+            badge: 'FILM INDO HD',
+            kind: 'embed',
+            url: multiEmbedUrl
+          },
+          {
             id: '2embed',
-            name: 'Server 3 · 2Embed HD',
+            name: 'Server 4 · 2Embed HD',
             badge: 'FAST STREAM',
             kind: 'embed',
             url: twoEmbedUrl
           },
           {
             id: 'vidsrc-vip',
-            name: 'Server 4 · VidSrc VIP',
+            name: 'Server 5 · VidSrc VIP',
             badge: 'VIDSRC',
             kind: 'embed',
             url: vidsrcUrl
           },
           {
             id: 'nontongo-cloud',
-            name: 'Server 5 · Cloud Stream',
+            name: 'Server 6 · Cloud Stream',
             badge: 'CLOUD STREAM',
             kind: 'embed',
             url: `${cleanBase}&srv=1`
           },
           {
-            id: 'smashystream',
-            name: 'Server 6 · SmashyStream',
-            badge: 'BACKUP',
-            kind: 'embed',
-            url: smashyUrl
-          },
-          {
             id: 'autoembed',
-            name: 'Server 7 · AutoEmbed',
+            name: 'Server 7 · AutoEmbed HD',
             badge: 'AUTOEMBED',
             kind: 'embed',
             url: autoEmbedUrl
@@ -341,7 +372,9 @@ export default function IMoviePlayer({
     return list;
   }, [isSeries, imdbId, tmdbQueryVal, primaryEmbedId, resolvedTmdbId, multiembedIdMode, seasonNumber, episodeNumber, item.slug, item.title, item.year, item.backdrop, item.poster, isIndo, externalOrigin]);
 
-  const [activeServerId, setActiveServerId] = useState<string>(isIndo ? 'multiembed' : 'vidsrc-vip');
+  const defaultIndoServer = item.tmdbId && item.tmdbId > 0 ? 'vidlink-pro' : 'nontongo-indo';
+  const [activeServerId, setActiveServerId] = useState<string>(isIndo ? defaultIndoServer : 'vidsrc-vip');
+  const [confirmedTitleLabel, setConfirmedTitleLabel] = useState<string>('');
   const activeServerIdRef = useRef<string>(activeServerId);
   useEffect(() => {
     activeServerIdRef.current = activeServerId;
@@ -354,13 +387,22 @@ export default function IMoviePlayer({
     failedServerIdsRef.current = new Set();
     setFailedServerIds([]);
     setConfirmedServerId(null);
+    setConfirmedTitleLabel('');
     confirmedServerIdRef.current = null;
     if (!userPickedServer.current) {
-      setActiveServerId(isIndonesian(item) ? 'multiembed' : 'vidsrc-vip');
+      setActiveServerId(
+        isIndonesian(item)
+          ? item.tmdbId && item.tmdbId > 0
+            ? 'vidlink-pro'
+            : 'nontongo-indo'
+          : 'vidsrc-vip'
+      );
     }
   }, [item.slug, seasonNumber, episodeNumber]);
-  // Servers whose own player already renders our injected sub_url or native Indonesian subtitle.
-  const NATIVE_SUB_SERVERS = ['nontongo-indo', 'nontongo-cloud', 'vidsrc-vip'];
+  // Servers whose own player already renders our injected sub_url or native Indonesian audio.
+  const NATIVE_SUB_SERVERS = isIndo
+    ? ['vidlink-pro', 'nontongo-indo', 'nontongo-cloud', 'multiembed', '2embed', 'vidsrc-vip', 'autoembed', 'vidsrc-sh']
+    : ['nontongo-indo', 'nontongo-cloud', 'vidsrc-vip'];
   const [hudOverride, setHudOverride] = useState(false);
   useEffect(() => {
     setHudOverride(false);
@@ -731,19 +773,19 @@ export default function IMoviePlayer({
 
   // Probe all configured servers in parallel and auto-select the best verified server for this title.
   useEffect(() => {
-    if (!imdbId && !tmdbQueryVal && !rawImdb) return;
+    if (!imdbId && !tmdbQueryVal) return;
     let cancelled = false;
     const controller = new AbortController();
     setProbeStatus('scanning');
 
     const mediaType = isSeries ? 'tv' : 'movie';
     const probeUrl = `/api/server-probe?imdb=${encodeURIComponent(
-      imdbId || rawImdb
+      imdbId
     )}&tmdb=${encodeURIComponent(
       tmdbQueryVal
-    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&indo=${isIndo ? '1' : '0'}${
-      probeTick > 0 ? '&fresh=1' : ''
-    }`;
+    )}&type=${mediaType}&s=${seasonNumber}&e=${episodeNumber}&indo=${isIndo ? '1' : '0'}&year=${
+      item.year || 0
+    }${probeTick > 0 ? '&fresh=1' : ''}`;
 
     const fetchWithRetry = async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -798,7 +840,8 @@ export default function IMoviePlayer({
           curEntry?.status === 'offline';
         const shouldSwitch =
           bestSrv.id !== curId &&
-          (probeTick > 0 ||
+          (isIndo ||
+            probeTick > 0 ||
             !isPlaying ||
             curFailedOrDead ||
             (bestEntry?.status === 'verified' && curEntry?.status !== 'verified' && !curConfirmed));
@@ -818,7 +861,14 @@ export default function IMoviePlayer({
       cancelled = true;
       controller.abort();
     };
-  }, [imdbId, rawImdb, tmdbQueryVal, isSeries, seasonNumber, episodeNumber, isIndo, probeTick]);
+  }, [imdbId, tmdbQueryVal, isSeries, seasonNumber, episodeNumber, isIndo, item.year, probeTick]);
+
+  const awaitingIndoProbe =
+    isIndo &&
+    autoModeActive &&
+    !userPickedServer.current &&
+    probeStatus !== 'done' &&
+    Boolean(imdbId || tmdbQueryVal);
 
   const markPlayerLoading = () => {
     clearPlayerStatusTimer();
@@ -855,15 +905,39 @@ export default function IMoviePlayer({
   };
 
   useEffect(() => {
-    if (!isPlaying) {
+    if (!isPlaying || awaitingIndoProbe) {
       clearPlayerStatusTimer();
       return;
     }
     markPlayerLoading();
     return clearPlayerStatusTimer;
-  }, [isPlaying, activeServerId, playerAttempt]);
+  }, [isPlaying, activeServerId, playerAttempt, awaitingIndoProbe]);
 
-  // Listen for playback sync (PLAYER_EVENT), readiness (PLAYER_TITLE / TV_INFO), and missing-media failover signals.
+  // Watchdog for VidLink on Indonesian titles: if MEDIA_DATA[tmdbId] has not confirmed the real movie stream within 7.5s, auto-advance to the next verified server.
+  useEffect(() => {
+    if (
+      !isPlaying ||
+      awaitingIndoProbe ||
+      !isIndo ||
+      !autoModeActive ||
+      userPickedServer.current ||
+      activeServerId !== 'vidlink-pro'
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (
+        activeServerIdRef.current === 'vidlink-pro' &&
+        confirmedServerIdRef.current !== 'vidlink-pro' &&
+        !userPickedServer.current
+      ) {
+        advanceToNextBestServer('Mencari server berikutnya yang memutar film asli');
+      }
+    }, 7500);
+    return () => clearTimeout(timer);
+  }, [isPlaying, awaitingIndoProbe, isIndo, autoModeActive, activeServerId]);
+
+  // Listen for playback sync (PLAYER_EVENT), authentic title confirmation (PLAYER_TITLE / MEDIA_DATA), and missing-media failover signals.
   useEffect(() => {
     if (!isPlaying) {
       return;
@@ -872,9 +946,34 @@ export default function IMoviePlayer({
       const d = ev?.data;
       if (!d || typeof d !== 'object') return;
 
+      if (d.type === 'MEDIA_DATA' && d.data && typeof d.data === 'object') {
+        const entry = tmdbQueryVal ? (d.data as Record<string, any>)[tmdbQueryVal] : null;
+        if (entry && (Number(entry.id) === resolvedTmdbId || entry.title)) {
+          setConfirmedServerId(activeServerIdRef.current);
+          confirmedServerIdRef.current = activeServerIdRef.current;
+          if (entry.title) setConfirmedTitleLabel(String(entry.title));
+          markPlayerReady();
+        }
+        return;
+      }
+
       if (d.type === 'PLAYER_TITLE' || d.type === 'TV_INFO') {
+        const reportedTitle = String(d.title || d.data || '').trim();
+        const yearMatch = /\b(19\d{2}|20\d{2})\b/.exec(reportedTitle);
+        if (yearMatch && item.year && item.year > 1920) {
+          const reportedYear = Number(yearMatch[1]);
+          if (Math.abs(reportedYear - item.year) > 2) {
+            if (!userPickedServer.current) {
+              advanceToNextBestServer('Judul di server ini tidak sesuai film asli');
+            } else {
+              markServerFailed(activeServerIdRef.current);
+            }
+            return;
+          }
+        }
         setConfirmedServerId(activeServerIdRef.current);
         confirmedServerIdRef.current = activeServerIdRef.current;
+        if (reportedTitle) setConfirmedTitleLabel(reportedTitle);
         markPlayerReady();
         return;
       }
@@ -1250,16 +1349,18 @@ export default function IMoviePlayer({
                   }`}
                 />
                 <span>
-                  {probeStatus === 'scanning' && playerStatus === 'loading'
-                    ? `Mencari server terbaik (${activeServer.name})...`
-                    : playerStatus === 'ready'
-                      ? confirmedServerId === activeServer.id ||
-                        probeMap[activeServer.id]?.status === 'verified'
-                        ? `${activeServer.name} · Film terverifikasi siap`
-                        : `${activeServer.name} terhubung`
-                      : playerStatus === 'error'
-                        ? 'Gagal memuat server'
-                        : `Menghubungkan ke ${activeServer.name}`}
+                  {awaitingIndoProbe
+                    ? `Memindai 8 server untuk film asli ${item.title}...`
+                    : probeStatus === 'scanning' && playerStatus === 'loading'
+                      ? `Mencari server terbaik (${activeServer.name})...`
+                      : playerStatus === 'ready'
+                        ? confirmedServerId === activeServer.id ||
+                          probeMap[activeServer.id]?.status === 'verified'
+                          ? `${activeServer.name} · Film asli terverifikasi siap${confirmedTitleLabel ? ` (${confirmedTitleLabel})` : ''}`
+                          : `${activeServer.name} terhubung`
+                        : playerStatus === 'error'
+                          ? 'Gagal memuat server'
+                          : `Menghubungkan ke ${activeServer.name}`}
                 </span>
               </div>
             </div>
@@ -1873,21 +1974,38 @@ export default function IMoviePlayer({
         >
           {activeServer?.kind === 'embed' && (
             <div className="relative w-full h-full">
-              <iframe
-                ref={iframeRef}
-                key={`${activeServer.id}-${primaryEmbedId}-${seasonNumber}-${episodeNumber}-${playerAttempt}`}
-                src={activeServer.url}
-                title={`Tonton ${item.title}`}
-                className="w-full h-full border-0"
-                onLoad={markPlayerReady}
-                onError={() => markPlayerError('Server embed gagal dimuat.')}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                allowFullScreen
-              />
-              {playerStatus !== 'ready' && (
-                <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/75 p-4 text-center">
+              {!awaitingIndoProbe && primaryEmbedId ? (
+                <iframe
+                  ref={iframeRef}
+                  key={`${activeServer.id}-${primaryEmbedId}-${seasonNumber}-${episodeNumber}-${playerAttempt}`}
+                  src={activeServer.url}
+                  title={`Tonton ${item.title}`}
+                  className="w-full h-full border-0"
+                  onLoad={markPlayerReady}
+                  onError={() => markPlayerError('Server embed gagal dimuat.')}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                  allowFullScreen
+                />
+              ) : null}
+              {(awaitingIndoProbe || !primaryEmbedId || playerStatus !== 'ready') && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 p-4 text-center">
                   <div className="max-w-sm rounded-2xl border border-white/15 bg-[#17181d]/95 px-5 py-4 shadow-2xl">
-                    {playerStatus === 'loading' ? (
+                    {awaitingIndoProbe ? (
+                      <>
+                        <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[#e11d2e]" />
+                        <p className="text-sm font-semibold text-white">Mencari server film asli</p>
+                        <p className="mt-1 text-xs leading-relaxed text-white/65">
+                          Memverifikasi ketersediaan film asli {item.title} ({item.year}) di seluruh server...
+                        </p>
+                      </>
+                    ) : !primaryEmbedId ? (
+                      <>
+                        <p className="text-sm font-semibold text-white">Judul belum memiliki sumber stream</p>
+                        <p className="mt-1 text-xs leading-relaxed text-white/60">
+                          Film {item.title} belum terdaftar di jaringan server streaming saat ini.
+                        </p>
+                      </>
+                    ) : playerStatus === 'loading' ? (
                       <>
                         <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[#47a1ff]" />
                         <p className="text-sm font-semibold text-white">Menyiapkan pemutaran</p>

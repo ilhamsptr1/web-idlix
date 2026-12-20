@@ -12,11 +12,12 @@ export async function GET(
   const item = await getItemBySlugAsync(id);
   const isSeries = type === 'series' || type === 'episode' || item?.type === 'series';
 
-  const imdbId =
-    item?.imdbId ||
-    id.match(/(tt\d{6,10})/i)?.[1] ||
-    (isSeries ? 'tt1196946' : 'tt15239678');
-  const tmdbId = item?.tmdbId || (isSeries ? 5920 : 693134);
+  const rawImdb = item?.imdbId || id.match(/(tt\d{6,10})/i)?.[1] || '';
+  const imdbId = /^tt\d{6,10}$/.test(rawImdb) && !/^tt88\d{5}$/.test(rawImdb) ? rawImdb : '';
+  const tmdbId = item?.tmdbId || 0;
+  if (!imdbId && !tmdbId) {
+    return NextResponse.json({ kind: 'unavailable', error: 'Media ID not found' }, { status: 404 });
+  }
 
   const servers = isSeries
     ? [
@@ -27,16 +28,18 @@ export async function GET(
           kind: 'embed',
           url: `https://vidlink.pro/tv/${tmdbId}/${season}/${episode}?autoplay=true&primaryColor=d50032`
         },
-        {
-          id: 'imovie-native',
-          name: 'Server 2 · IMovie Direct HLS (Sub Indo + Custom .SRT)',
-          badge: 'INSTANT',
-          kind: 'native',
-          hlsUrl:
-            item?.streams?.hlsUrl ||
-            'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
-          mp4Url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
-        },
+        ...(item?.streams?.hlsUrl
+          ? [
+              {
+                id: 'imovie-native',
+                name: 'Server 2 · IMovie Direct HLS (Sub Indo + Custom .SRT)',
+                badge: 'INSTANT',
+                kind: 'native',
+                hlsUrl: item.streams.hlsUrl,
+                mp4Url: item.streams.mp4Url || ''
+              }
+            ]
+          : []),
         {
           id: 'multiembed',
           name: 'Server 3 · MultiEmbed VIP (Sub Indo/Eng)',
@@ -67,16 +70,18 @@ export async function GET(
           kind: 'embed',
           url: `https://vidlink.pro/movie/${tmdbId}?autoplay=true&primaryColor=d50032`
         },
-        {
-          id: 'imovie-native',
-          name: 'Server 2 · IMovie Direct HLS (Sub Indo + Custom .SRT)',
-          badge: 'INSTANT',
-          kind: 'native',
-          hlsUrl:
-            item?.streams?.hlsUrl ||
-            'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
-          mp4Url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
-        },
+        ...(item?.streams?.hlsUrl
+          ? [
+              {
+                id: 'imovie-native',
+                name: 'Server 2 · IMovie Direct HLS (Sub Indo + Custom .SRT)',
+                badge: 'INSTANT',
+                kind: 'native',
+                hlsUrl: item.streams.hlsUrl,
+                mp4Url: item.streams.mp4Url || ''
+              }
+            ]
+          : []),
         {
           id: 'multiembed',
           name: 'Server 3 · MultiEmbed VIP Full Movie',
